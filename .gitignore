@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Environment variables & local secrets
+.env
+.env.*
+!.env.example
+
+# Editor / IDE / local tool metadata
+.DS_Store
+.workbuddy/
+.qoder/
+*.qoder.site
+*.log
