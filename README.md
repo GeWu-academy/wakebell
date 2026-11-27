@@ -5,7 +5,7 @@
 
 ## 在线体验
 
-- **GitHub Pages**：https://shuhunb515.github.io/wakebell/
+- **GitHub Pages**：https://gewu-academy.github.io/wakebell/
 - **Qoder Sites**：https://wakebell-safety-66l4kpnvhp0.qoder.website
 
 无需下载 App，无需注册登录，手机与电脑打开即用。建议长辈开启右上角 **「T 超大字」** 与 **「语音」** 模式。
