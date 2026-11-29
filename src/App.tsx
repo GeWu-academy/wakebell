@@ -1,10 +1,8 @@
 import { Sparkles, X } from 'lucide-react';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import DrillArena from './components/DrillArena/DrillArena';
 import HeaderFolderTabs from './components/HeaderFolderTabs';
-import SafetyTalisman from './components/SafetyTalisman/SafetyTalisman';
-import ScamMirror from './components/ScamMirror/ScamMirror';
 import { scenarioIds, scenarioMap } from './data/scenarios';
 import type {
   AppContextValue,
@@ -16,6 +14,9 @@ import type {
 } from './types';
 import { soundEngine } from './utils/soundEngine';
 import { speechHelper } from './utils/speechHelper';
+
+const ScamMirror = lazy(() => import('./components/ScamMirror/ScamMirror'));
+const SafetyTalisman = lazy(() => import('./components/SafetyTalisman/SafetyTalisman'));
 
 const AppContext = createContext<AppContextValue | null>(null);
 
@@ -247,11 +248,19 @@ export default function App() {
         ) : null}
 
         <main className="relative z-10 flex-1">
-          <div key={tab} className="tab-stage-in">
-            {tab === 'drill' ? <DrillArena /> : null}
-            {tab === 'mirror' ? <ScamMirror /> : null}
-            {tab === 'talisman' ? <SafetyTalisman /> : null}
-          </div>
+          <Suspense
+            fallback={
+              <div role="status" aria-live="polite" className="flex min-h-[50vh] items-center justify-center p-8 text-sm font-bold text-[#7c6a50]">
+                正在展开案卷…
+              </div>
+            }
+          >
+            <div key={tab} className="tab-stage-in">
+              {tab === 'drill' ? <DrillArena /> : null}
+              {tab === 'mirror' ? <ScamMirror /> : null}
+              {tab === 'talisman' ? <SafetyTalisman /> : null}
+            </div>
+          </Suspense>
         </main>
 
         <footer className="no-print relative z-10 mt-8 border-t border-[#d8cbb2] bg-[#efe7d8]/70">
