@@ -342,12 +342,41 @@ interface RawUrl {
   end: number;
 }
 
+function trimUrlTrailingPunctuation(raw: string): string {
+  const closingPairs: Record<string, string> = { ')': '(', ']': '[', '}': '{' };
+  let end = raw.length;
+
+  while (end > 0) {
+    const char = raw[end - 1];
+    if (/[.,!?;:'"`…]/.test(char)) {
+      end -= 1;
+      continue;
+    }
+
+    const opening = closingPairs[char];
+    if (opening) {
+      const candidate = raw.slice(0, end);
+      const openingCount = candidate.split(opening).length - 1;
+      const closingCount = candidate.split(char).length - 1;
+      if (closingCount > openingCount) {
+        end -= 1;
+        continue;
+      }
+    }
+
+    break;
+  }
+
+  return raw.slice(0, end);
+}
+
 export function extractUrls(text: string): RawUrl[] {
   const found: RawUrl[] = [];
   const fullUrl = /https?:\/\/[^\s\u4e00-\u9fa5，。！？；：、）】」』"'<>]+/gi;
   let match = fullUrl.exec(text);
   while (match !== null) {
-    found.push({ raw: match[0], start: match.index, end: match.index + match[0].length });
+    const raw = trimUrlTrailingPunctuation(match[0]);
+    found.push({ raw, start: match.index, end: match.index + raw.length });
     match = fullUrl.exec(text);
   }
 
@@ -355,10 +384,11 @@ export function extractUrls(text: string): RawUrl[] {
   let bareMatch = bare.exec(text);
   while (bareMatch !== null) {
     const start = bareMatch.index;
-    const end = start + bareMatch[0].length;
+    const raw = trimUrlTrailingPunctuation(bareMatch[0]);
+    const end = start + raw.length;
     const overlaps = found.some((u) => start < u.end && end > u.start);
     if (!overlaps) {
-      found.push({ raw: bareMatch[0], start, end });
+      found.push({ raw, start, end });
     }
     bareMatch = bare.exec(text);
   }
