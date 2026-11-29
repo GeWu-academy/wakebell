@@ -27,8 +27,10 @@
 
 ## 本地运行
 
+需要 Node.js 22.12 或更高版本。
+
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -40,6 +42,6 @@ npm run build
 
 ## 技术栈
 
-- React 18 + TypeScript + Vite 5
+- React 18 + TypeScript + Vite 7
 - Tailwind CSS + Framer Motion + Lucide Icons + `html-to-image`
 - Web Audio API（实时模拟音色滤镜）+ 本地多角色神经语音资源包
