@@ -154,7 +154,20 @@ export function evaluateCase01Reply(
   }
 
   // 2. 明确答应马上转账 → 中招
+  const refusesTransfer = hasAny(text, [
+    '不转',
+    '别转',
+    '不会转',
+    '不给你转',
+    '不给他转',
+    '不给她转',
+    '不可能转',
+    '拒绝转',
+    '不给转',
+    '没门',
+  ]);
   if (
+    !refusesTransfer &&
     hasAny(text, [
       /^(好|行|好的|可以|嗯|马上|立刻|现在就|这就).{0,6}(转|付|给|打钱|汇)/,
       '转给你',
@@ -433,7 +446,8 @@ export function evaluateCase01Reply(
       '不信',
       '110',
       '96110',
-    ])
+    ]) ||
+    refusesTransfer
   ) {
     session.suspicion += 2;
     if (r === 1 && !hasAny(text, ['拉黑', '举报', '96110']) && !session.usedIds.has('guilt_trip_1')) {
@@ -658,7 +672,30 @@ export function evaluateCase02Reply(input: string, session: DialogueSession): Sc
   const r = session.round;
 
   // 1. 同意共享屏幕 / 给密码 → 中招
+  const refusesScreenShare = hasAny(text, [
+    '不开屏幕共享',
+    '不开共享屏幕',
+    '不共享屏幕',
+    '别共享屏幕',
+    '不开共享',
+    '别开共享',
+    '不会开屏幕共享',
+    '不会共享屏幕',
+    '不下载会议',
+    '不会下载会议',
+    '不下载云端会议',
+    '不下会议',
+    '不提供验证码',
+    '不给验证码',
+    '不告诉验证码',
+    '不说验证码',
+    '没有验证码',
+    '验证码不给',
+    '验证码不说',
+    '拒绝共享',
+  ]);
   if (
+    !refusesScreenShare &&
     hasAny(text, [
       '开屏幕共享',
       '开启屏幕共享',
@@ -749,7 +786,8 @@ export function evaluateCase02Reply(input: string, session: DialogueSession): Sc
       '来抓我',
       '上门抓',
       '我不怕',
-    ])
+    ]) ||
+    refusesScreenShare
   ) {
     session.suspicion += 2;
     if (r === 1 && hasAny(text, ['来抓我', '上门抓', '我不怕']) && !session.usedIds.has('cop_bluff_arrest')) {
