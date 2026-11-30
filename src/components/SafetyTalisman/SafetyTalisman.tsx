@@ -1,5 +1,6 @@
 import { toPng } from 'html-to-image';
 import {
+  AlertTriangle,
   ArrowRight,
   Check,
   Copy,
@@ -75,6 +76,7 @@ export default function SafetyTalisman() {
   const [kidName, setKidName] = useState(() => quizConfig?.kidName || '豆豆');
   const [secretAnswer, setSecretAnswer] = useState(() => quizConfig?.secretAnswer || '旺财');
   const [copiedLink, setCopiedLink] = useState(false);
+  const [copyError, setCopyError] = useState(false);
 
   const [exporting, setExporting] = useState(false);
   const [exported, setExported] = useState(false);
@@ -141,10 +143,14 @@ export default function SafetyTalisman() {
 
   const copyQuizUrl = async () => {
     const url = buildQuizUrl();
+    setCopyError(false);
     try {
       await navigator.clipboard.writeText(url);
     } catch {
-      /* fallback */
+      setCopiedLink(false);
+      setCopyError(true);
+      soundEngine.playAlertBeep();
+      return;
     }
     setCopiedLink(true);
     soundEngine.playSuccessChime();
@@ -454,9 +460,13 @@ export default function SafetyTalisman() {
             </button>
 
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
-              <button type="button" onClick={copyQuizUrl} className="btn btn-ghost w-full px-3 text-[13.5px]">
-                <Copy size={15} strokeWidth={2.5} />
-                {copiedLink ? '链接已复制！' : '复制专属考卷链接'}
+              <button
+                type="button"
+                onClick={copyQuizUrl}
+                className={`btn w-full px-3 text-[13.5px] ${copiedLink ? 'btn-pine' : copyError ? 'btn-amber' : 'btn-ghost'}`}
+              >
+                {copiedLink ? <Check size={15} strokeWidth={2.8} /> : copyError ? <AlertTriangle size={15} strokeWidth={2.5} /> : <Copy size={15} strokeWidth={2.5} />}
+                {copiedLink ? '链接已复制！' : copyError ? '复制失败，点此重试' : '复制专属考卷链接'}
               </button>
               <button type="button" onClick={launchCustomQuizNow} className="btn btn-pine w-full px-3 text-[13.5px]">
                 立即长辈视角试玩
@@ -465,8 +475,12 @@ export default function SafetyTalisman() {
             </div>
 
             {copiedLink ? (
-              <p className="fade-up t-xs mt-2 rounded-[2px] border border-[#15803D]/35 bg-[#F0FDF4] px-2.5 py-1.5 font-bold text-[#116230]">
+              <p role="status" className="fade-up t-xs mt-2 rounded-[2px] border border-[#15803D]/35 bg-[#F0FDF4] px-2.5 py-1.5 font-bold text-[#116230]">
                 专属考卷链接已复制到剪贴板，粘贴发给爸妈即可直接开考！
+              </p>
+            ) : copyError ? (
+              <p role="alert" className="fade-up t-xs mt-2 rounded-[2px] border border-[#C81E1E]/35 bg-[#FEF2F2] px-2.5 py-1.5 font-bold text-[#991B1B]">
+                复制失败，请检查浏览器剪贴板权限后重试，或手动复制页面地址。
               </p>
             ) : null}
           </section>
