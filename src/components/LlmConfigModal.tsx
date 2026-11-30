@@ -1,7 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Cpu, KeyRound, Loader2, Sparkles, Trash2, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { getLlmConfig, LLM_PRESETS, resolveChatEndpoint, saveLlmConfig } from '../utils/llmScamEngine';
+import { useEffect, useRef, useState } from 'react';
+import { getLlmConfig, LLM_PRESETS, saveLlmConfig } from '../utils/llmScamEngine';
+import { testLlmConnection } from '../utils/llmConnection';
 
 interface LlmConfigModalProps {
   open: boolean;
@@ -19,14 +20,27 @@ export default function LlmConfigModal({ open, onClose }: LlmConfigModalProps) {
   const [model, setModel] = useState(LLM_PRESETS[0].model);
   const [testing, setTesting] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const requestIdRef = useRef(0);
+  const closeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      requestIdRef.current += 1;
+      setTesting(false);
+      return;
+    }
     const cfg = getLlmConfig();
     setApiKey(cfg.apiKey);
     setBaseUrl(cfg.baseUrl);
     setModel(cfg.model);
     setStatusMsg(null);
+    return () => {
+      requestIdRef.current += 1;
+      if (closeTimerRef.current) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    };
   }, [open]);
 
   const testAndSave = async () => {
@@ -38,38 +52,33 @@ export default function LlmConfigModal({ open, onClose }: LlmConfigModalProps) {
       return;
     }
 
+    const requestId = ++requestIdRef.current;
+    if (closeTimerRef.current) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
     setTesting(true);
     setStatusMsg(null);
-    try {
-      const res = await fetch(resolveChatEndpoint(cleanBase), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${cleanKey}`,
-        },
-        body: JSON.stringify({
-          model: cleanModel,
-          max_tokens: 64,
-          messages: [{ role: 'user', content: '回复OK' }],
-        }),
-      });
-      if (!res.ok) {
-        const errText = await res.text().catch(() => '');
-        setStatusMsg({
-          ok: false,
-          text: `连接未通过（HTTP ${res.status}）：请检查平台、模型名与 API Key 是否匹配。${errText.slice(0, 60)}`,
-        });
-        setTesting(false);
-        return;
-      }
-      saveLlmConfig({ apiKey: cleanKey, baseUrl: cleanBase, model: cleanModel });
-      setStatusMsg({ ok: true, text: '连接成功！四大剧本已激活真·大模型多角色实时飙戏！' });
-      window.setTimeout(() => onClose(), 800);
-    } catch {
-      setStatusMsg({ ok: false, text: '网络或跨域请求失败，请确认接口地址正确（推荐使用智谱/DeepSeek/硅基流动）。' });
-    } finally {
+
+    const result = await testLlmConnection({
+      apiKey: cleanKey,
+      baseUrl: cleanBase,
+      model: cleanModel,
+    });
+    if (requestId !== requestIdRef.current) return;
+
+    if (!result.ok) {
+      setStatusMsg({ ok: false, text: result.message });
       setTesting(false);
+      return;
     }
+
+    saveLlmConfig({ apiKey: cleanKey, baseUrl: cleanBase, model: cleanModel });
+    setStatusMsg({ ok: true, text: '连接成功！四大剧本已激活真·大模型多角色实时飙戏！' });
+    setTesting(false);
+    closeTimerRef.current = window.setTimeout(() => {
+      if (requestId === requestIdRef.current) onClose();
+    }, 800);
   };
 
   return (
