@@ -308,6 +308,15 @@ export default function SmsBrowserSim({ xray, outcome, onChoose, onLiveCue, onSt
                   </button>
                 </form>
               </div>
+            ) : outcome?.key === 'submit' ? (
+              <div className="flex-none px-2.5 pb-5 pt-2">
+                <div className="rounded-[6px] border border-[#C81E1E]/30 bg-[#FEF2F2] px-2.5 py-2 text-center">
+                  <p className="p-sm font-bold text-[#991B1B]">验证码已提交 · 不要继续回复</p>
+                  <p className="p-tiny mt-0.5 text-[#7F1D1D]">
+                    立即挂失银行卡，并拨打 110 / 96110
+                  </p>
+                </div>
+              </div>
             ) : (
               <div className="flex-none px-2.5 pb-5 pt-2">
                 <div className="rounded-[6px] border border-[#15803D]/30 bg-[#ECFDF3] px-2.5 py-2 text-center">
@@ -507,7 +516,7 @@ export default function SmsBrowserSim({ xray, outcome, onChoose, onLiveCue, onSt
 
       {/* 结局覆盖层 */}
       <AnimatePresence>
-        {outcome?.kind === 'caught' ? (
+        {stage === 'browser' && outcome?.kind === 'caught' ? (
           <div
             className="fade-in absolute inset-0 z-40 flex flex-col items-center justify-center px-4 text-center text-white"
             style={{ background: 'linear-gradient(168deg,#D42424,#8A0D0D)' }}
@@ -528,7 +537,7 @@ export default function SmsBrowserSim({ xray, outcome, onChoose, onLiveCue, onSt
           </div>
         ) : null}
 
-        {outcome?.kind === 'busted' ? (
+        {stage === 'browser' && outcome?.kind === 'busted' ? (
           <div
             className="fade-in absolute inset-0 z-40 flex flex-col items-center justify-center px-4 text-center"
             style={{ background: 'linear-gradient(168deg,#15803D,#052E16)' }}
@@ -550,7 +559,7 @@ export default function SmsBrowserSim({ xray, outcome, onChoose, onLiveCue, onSt
         ) : null}
       </AnimatePresence>
 
-      {outcome ? (
+      {stage === 'browser' && outcome ? (
         <button
           type="button"
           onClick={() => setStage('sms')}
