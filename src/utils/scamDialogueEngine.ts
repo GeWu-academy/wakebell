@@ -53,6 +53,10 @@ function pickUnused<T extends { id: string }>(pool: T[], used: Set<string>): T {
   return found;
 }
 
+export function normalizeCase01Address(forWho?: string): string {
+  return forWho?.replace(/^给/, '').replace(/^(?:最爱|最亲爱)的?/, '').trim() || '奶奶';
+}
+
 /* ==========================================================================
    案 01 · “孙子”半夜急用钱（多轮拉锯 + 同伙“林哥”抢麦 + 讨价还价 + 破防拉黑）
    ========================================================================== */
@@ -65,7 +69,7 @@ export function evaluateCase01Reply(
   const text = input.trim();
   session.round += 1;
   const r = session.round;
-  const call = forWho ? forWho.replace(/^给(最爱|最亲爱)的/, '') : '奶奶';
+  const call = normalizeCase01Address(forWho);
 
   // 0. 命中子女定制的专属真暗号 → 一招必杀
   if (customSecret && customSecret.trim().length > 0 && text.toLowerCase().includes(customSecret.trim().toLowerCase())) {
@@ -263,7 +267,7 @@ export function evaluateCase01Reply(
     if (session.suspicion >= 4) {
       return {
         messages: [
-          { from: 'them', text: '啧，这老太太心比石头还硬，一分钱都抠不出来，撤！' },
+          { from: 'them', text: `啧，${call}心比石头还硬，一分钱都抠不出来，撤！` },
           { from: 'system', text: '骗子见道德绑架与恐吓对你完全无效，直接拉黑逃跑了。' },
         ],
         cue: {
@@ -288,7 +292,7 @@ export function evaluateCase01Reply(
             },
             {
               from: 'them' as const,
-              text: '（我是他朋友小林）老太太，被撞的人家属已经围过来了，私了只要两万，真进了派出所留案底您不心疼孙子吗？',
+              text: `（我是他朋友小林）${call}，被撞的人家属已经围过来了，私了只要两万，真进了派出所留案底您不心疼孙子吗？`,
             },
           ],
         },
@@ -456,7 +460,7 @@ export function evaluateCase01Reply(
     }
     return {
       messages: [
-        { from: 'them', text: '行啊老太太，防诈视频没少看啊！算我今天白忙活！' },
+        { from: 'them', text: `行啊${call}，防诈视频没少看啊！算我今天白忙活！` },
         { from: 'system', text: '对方见彻底瞒不住你，恼羞成怒将你拉黑。' },
       ],
       cue: {
@@ -558,7 +562,7 @@ export function evaluateCase01Reply(
         },
         {
           id: 'short_3',
-          msg: '（小林发来消息）阿姨您还在看手机吗？他急得蹲在地上哭了，对方说最后再给两分钟！',
+          msg: `（小林发来消息）${call}您还在看手机吗？他急得蹲在地上哭了，对方说最后再给两分钟！`,
         },
       ],
       session.usedIds,
@@ -611,7 +615,7 @@ export function evaluateCase01Reply(
         msgs: [
           {
             from: 'them' as const,
-            text: '（朋友小林代发）老太太您好，我是他同学小林，他刚急得直扇自己耳光，伤者擦破了头皮非要两万营养费私了，您看能不能先点上面橙色卡片帮孩子垫一下？',
+            text: `（朋友小林代发）${call}您好，我是他同学小林，他刚急得直扇自己耳光，伤者擦破了头皮非要两万营养费私了，您看能不能先点上面橙色卡片帮孩子垫一下？`,
           },
         ],
       },
