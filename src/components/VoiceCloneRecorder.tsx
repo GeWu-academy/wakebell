@@ -63,28 +63,44 @@ export default function VoiceCloneRecorder({ open, onClose, onInjected }: VoiceC
   const secTimerRef = useRef<number | null>(null);
   const startTimeRef = useRef<number>(0);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const recordingSessionRef = useRef(0);
+  const discardRecordingRef = useRef(false);
+  const audioCtxRef = useRef<AudioContext | null>(null);
 
   useEffect(() => {
     if (sample?.fx) setFx(sample.fx);
   }, [sample?.fx]);
 
   const cleanupRecording = () => {
+    recordingSessionRef.current += 1;
+    discardRecordingRef.current = true;
     window.cancelAnimationFrame(rafRef.current);
     if (secTimerRef.current) {
       window.clearInterval(secTimerRef.current);
       secTimerRef.current = null;
     }
-    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
-      try {
-        recorderRef.current.stop();
-      } catch {
-        /* ignore */
+    const recorder = recorderRef.current;
+    recorderRef.current = null;
+    if (recorder) {
+      recorder.ondataavailable = null;
+      recorder.onstop = null;
+      if (recorder.state !== 'inactive') {
+        try {
+          recorder.stop();
+        } catch {
+          /* ignore */
+        }
       }
     }
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     }
+    if (audioCtxRef.current) {
+      void audioCtxRef.current.close().catch(() => undefined);
+      audioCtxRef.current = null;
+    }
+    chunksRef.current = [];
     setRecording(false);
   };
 
@@ -125,6 +141,8 @@ export default function VoiceCloneRecorder({ open, onClose, onInjected }: VoiceC
   });
 
   const startRecording = async () => {
+    const session = ++recordingSessionRef.current;
+    discardRecordingRef.current = false;
     setErrMsg(null);
     voicePrintStore.stopPlayback();
     setPlaying(false);
@@ -134,25 +152,32 @@ export default function VoiceCloneRecorder({ open, onClose, onInjected }: VoiceC
       return;
     }
 
+    let stream: MediaStream | null = null;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
+      stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
           noiseSuppression: true,
           autoGainControl: true,
         },
       });
-      streamRef.current = stream;
+      const activeStream = stream;
+      if (session !== recordingSessionRef.current) {
+        activeStream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      streamRef.current = activeStream;
       chunksRef.current = [];
 
       // 实时声纹频谱可视化
       const Ctor =
         window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       const audioCtx = Ctor ? new Ctor() : null;
+      audioCtxRef.current = audioCtx;
       const analyser = audioCtx ? audioCtx.createAnalyser() : null;
       if (audioCtx && analyser) {
         analyser.fftSize = 128;
-        const src = audioCtx.createMediaStreamSource(stream);
+        const src = audioCtx.createMediaStreamSource(activeStream);
         src.connect(analyser);
         const data = new Uint8Array(analyser.frequencyBinCount);
 
@@ -179,7 +204,7 @@ export default function VoiceCloneRecorder({ open, onClose, onInjected }: VoiceC
         rafRef.current = window.requestAnimationFrame(renderWave);
       }
 
-      const recorder = new MediaRecorder(stream);
+      const recorder = new MediaRecorder(activeStream);
       recorderRef.current = recorder;
       startTimeRef.current = Date.now();
       setRecordSec(0);
@@ -191,12 +216,15 @@ export default function VoiceCloneRecorder({ open, onClose, onInjected }: VoiceC
       };
 
       recorder.onstop = async () => {
+        if (session !== recordingSessionRef.current || discardRecordingRef.current) return;
         window.cancelAnimationFrame(rafRef.current);
-        if (audioCtx) {
-          void audioCtx.close().catch(() => undefined);
+        if (audioCtxRef.current) {
+          void audioCtxRef.current.close().catch(() => undefined);
+          audioCtxRef.current = null;
         }
-        stream.getTracks().forEach((t) => t.stop());
+        activeStream.getTracks().forEach((t) => t.stop());
         streamRef.current = null;
+        recorderRef.current = null;
 
         const elapsed = Math.max(1, Math.round((Date.now() - startTimeRef.current) / 1000));
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
@@ -205,6 +233,7 @@ export default function VoiceCloneRecorder({ open, onClose, onInjected }: VoiceC
           return;
         }
         const durationSec = await measureAudioBlobDuration(blob, elapsed);
+        if (session !== recordingSessionRef.current || discardRecordingRef.current) return;
         const url = URL.createObjectURL(blob);
         voicePrintStore.setSample({
           url,
@@ -225,8 +254,17 @@ export default function VoiceCloneRecorder({ open, onClose, onInjected }: VoiceC
         }
       }, 250);
     } catch {
-      setRecording(false);
-      setErrMsg('未能获取麦克风权限（请在浏览器地址栏允许麦克风），或者直接点击「导入音频文件」体验！');
+      stream?.getTracks().forEach((t) => t.stop());
+      if (streamRef.current === stream) streamRef.current = null;
+      if (audioCtxRef.current) {
+        void audioCtxRef.current.close().catch(() => undefined);
+        audioCtxRef.current = null;
+      }
+      recorderRef.current = null;
+      if (session === recordingSessionRef.current) {
+        setRecording(false);
+        setErrMsg('未能获取麦克风权限（请在浏览器地址栏允许麦克风），或者直接点击「导入音频文件」体验！');
+      }
     }
   };
 
