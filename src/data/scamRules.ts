@@ -357,7 +357,7 @@ export function extractUrls(text: string): RawUrl[] {
     const start = bareMatch.index;
     const end = start + bareMatch[0].length;
     const overlaps = found.some((u) => start < u.end && end > u.start);
-    if (!overlaps) {
+    if (!overlaps && text[start - 1] !== '@') {
       found.push({ raw: bareMatch[0], start, end });
     }
     bareMatch = bare.exec(text);
