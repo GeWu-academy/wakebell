@@ -975,20 +975,36 @@ body {
 }
 
 /* 荧光笔高亮 */
+.hl-critical,
+.hl-warning {
+  display: inline-block;
+  margin: 0;
+  padding: 1px;
+  border: 0;
+  border-radius: 1px;
+  appearance: none;
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  vertical-align: baseline;
+  cursor: pointer;
+}
+
 .hl-critical {
   background: linear-gradient(180deg, rgba(254, 226, 226, 0.15) 12%, rgba(254, 226, 226, 0.95) 12%);
   border-bottom: 2px solid rgba(200, 30, 30, 0.5);
-  padding: 1px 1px;
-  cursor: pointer;
-  border-radius: 1px;
 }
 
 .hl-warning {
   background: linear-gradient(180deg, rgba(254, 240, 138, 0.2) 14%, rgba(254, 240, 138, 0.92) 14%);
   border-bottom: 1.5px solid rgba(180, 83, 9, 0.45);
-  padding: 1px 1px;
-  cursor: pointer;
-  border-radius: 1px;
+}
+
+.hl-critical:focus-visible,
+.hl-warning:focus-visible {
+  outline: 2px solid rgba(200, 30, 30, 0.65);
+  outline-offset: 2px;
 }
 
 /* --------------------------------------------------------------------------

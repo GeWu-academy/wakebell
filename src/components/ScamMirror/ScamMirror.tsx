@@ -499,7 +499,8 @@ export default function ScamMirror() {
                       typeof part === 'string' ? (
                         <span key={`t-${index}`}>{part}</span>
                       ) : (
-                        <mark
+                        <button
+                          type="button"
                           key={`m-${part.start}-${part.dimension}`}
                           className={`${part.level === 'critical' ? 'hl-critical' : 'hl-warning'} ${
                             activeSpan?.start === part.start && activeSpan?.end === part.end
@@ -507,11 +508,13 @@ export default function ScamMirror() {
                               : ''
                           }`}
                           onMouseEnter={() => setActiveSpan(part)}
+                          onFocus={() => setActiveSpan(part)}
                           onClick={() => setActiveSpan(part)}
                           title={part.reason}
+                          aria-label={`查看“${part.word}”的风险说明：${part.reason}`}
                         >
                           {analyzed.text.slice(part.start, part.end)}
-                        </mark>
+                        </button>
                       ),
                     )}
                   </div>
