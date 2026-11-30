@@ -1,5 +1,5 @@
 import { AlertTriangle, Check, Cpu, Eye, EyeOff, Mic, RotateCcw, Sparkles } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../App';
 import { scenarioGlyph, scenarioIds, scenarioMap } from '../../data/scenarios';
 import type { LiveCue, ScenarioId } from '../../types';
@@ -10,13 +10,14 @@ import { useVoicePrint } from '../../utils/voicePrintStore';
 import LlmConfigModal from '../LlmConfigModal';
 import { BreachMark } from '../RedPenUnderline';
 import VoiceCloneRecorder from '../VoiceCloneRecorder';
-import CallSim from './CallSim';
 import CaseFilePanel from './CaseFilePanel';
-import GroupChatSim from './GroupChatSim';
 import PhoneFrame from './PhoneFrame';
 import type { PhonePushBanner } from './PhoneFrame';
-import SmsBrowserSim from './SmsBrowserSim';
-import WeChatSim from './WeChatSim';
+
+const WeChatSim = lazy(() => import('./WeChatSim'));
+const CallSim = lazy(() => import('./CallSim'));
+const SmsBrowserSim = lazy(() => import('./SmsBrowserSim'));
+const GroupChatSim = lazy(() => import('./GroupChatSim'));
 
 const MIRROR_EXTRACT: Record<ScenarioId, string> = {
   case01:
@@ -336,6 +337,13 @@ export default function DrillArena() {
             }
           >
             <div key={`${activeScenario}-${resetSeed}`} className="fade-in flex h-full min-h-0 flex-col">
+              <Suspense
+                fallback={
+                  <div className="flex h-full items-center justify-center p-6 text-center text-sm text-[#6b6154]" role="status">
+                    正在加载演练场景…
+                  </div>
+                }
+              >
                 {activeScenario === 'case01' ? (
                   <WeChatSim
                     xray={xray}
@@ -373,6 +381,7 @@ export default function DrillArena() {
                     onStageProgress={setStageProgress}
                   />
                 ) : null}
+              </Suspense>
             </div>
           </PhoneFrame>
 
