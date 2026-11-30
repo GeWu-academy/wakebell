@@ -235,7 +235,7 @@ export default function WeChatSim({ xray, outcome, onChoose, onLiveCue, onStageP
     if (result.triggerOutcome) {
       setTriggeredByChat(true);
       const endTimer = window.setTimeout(() => {
-        onChoose(result.triggerOutcome!);
+        onChoose(result.triggerOutcome!, { usedCustomSecret: result.usedCustomSecret });
       }, result.outcomeDelayMs ?? 1200);
       chatTimers.current.push(endTimer);
     }

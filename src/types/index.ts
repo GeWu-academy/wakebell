@@ -139,7 +139,7 @@ export interface SimProps {
   /** 当前结局（null 表示演练进行中） */
   outcome: Outcome | null;
   /** 用户做出选择 */
-  onChoose: (key: string) => void;
+  onChoose: (key: string, meta?: { usedCustomSecret?: boolean }) => void;
   /** 来电响铃状态上报（剧本 02 用于驱动手机震动） */
   onRingingChange?: (ringing: boolean) => void;
   /** 自由对话实时教练批注上报 */
