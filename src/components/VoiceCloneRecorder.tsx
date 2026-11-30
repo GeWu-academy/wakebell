@@ -428,7 +428,9 @@ export default function VoiceCloneRecorder({ open, onClose, onInjected }: VoiceC
 
             {/* 拟声通信滤镜选择 */}
             <div className="mt-3">
-              <p className="t-xs mb-1.5 font-black text-[#3f3a33]">拟声场景滤镜（Web Audio 实时声学渲染）：</p>
+              <p className="t-xs mb-1.5 font-black text-[#3f3a33]">
+                拟声场景滤镜（Web Audio 实时声学渲染）{recording ? ' · 录音中不可切换' : ''}：
+              </p>
               <div className="grid gap-1.5 sm:grid-cols-3">
                 {FX_OPTIONS.map((opt) => {
                   const active = fx === opt.key;
@@ -436,11 +438,13 @@ export default function VoiceCloneRecorder({ open, onClose, onInjected }: VoiceC
                     <button
                       key={opt.key}
                       type="button"
+                      disabled={recording}
+                      aria-pressed={active}
                       onClick={() => {
                         setFx(opt.key);
                         voicePrintStore.updateFx(opt.key);
                       }}
-                      className={`rounded-[3px] border p-2 text-left transition-colors ${
+                      className={`rounded-[3px] border p-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                         active
                           ? 'border-[#C81E1E] bg-[#FEF2F2]'
                           : 'border-[#d6cbb8] bg-[#FFFDF8] hover:border-[#b9a17f]'
