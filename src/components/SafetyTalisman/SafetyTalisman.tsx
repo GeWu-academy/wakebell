@@ -111,6 +111,10 @@ export default function SafetyTalisman() {
     return () => window.clearTimeout(timer);
   }, [copiedLink]);
 
+  useEffect(() => {
+    setCopiedLink(false);
+  }, [form.to, form.question, form.phone, kidName, secretAnswer]);
+
   const update = <K extends keyof TalismanForm>(key: K, value: TalismanForm[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
     setExported(false);
