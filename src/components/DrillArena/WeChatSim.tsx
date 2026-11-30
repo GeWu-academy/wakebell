@@ -18,6 +18,7 @@ import type { SimProps } from '../../types';
 import { requestLlmScamReply } from '../../utils/llmScamEngine';
 import type { ChatTurn } from '../../utils/llmScamEngine';
 import { createDialogueSession, evaluateCase01Reply } from '../../utils/scamDialogueEngine';
+import { RequestScope } from '../../utils/requestScope';
 import { soundEngine } from '../../utils/soundEngine';
 import { speechHelper } from '../../utils/speechHelper';
 import { stickToBottom } from '../../utils/stickToBottom';
@@ -60,6 +61,7 @@ export default function WeChatSim({ xray, outcome, onChoose, onLiveCue, onStageP
   const playTimer = useRef<number | null>(null);
   const chatTimers = useRef<number[]>([]);
   const sessionRef = useRef(createDialogueSession());
+  const requestScopeRef = useRef(new RequestScope());
 
   useEffect(() => {
     if (outcome) {
@@ -107,14 +109,16 @@ export default function WeChatSim({ xray, outcome, onChoose, onLiveCue, onStageP
     return stickToBottom(node);
   }, []);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const requestScope = new RequestScope();
+    requestScopeRef.current = requestScope;
+    return () => {
       if (playTimer.current) window.clearTimeout(playTimer.current);
       chatTimers.current.forEach((t) => window.clearTimeout(t));
+      requestScope.dispose();
       speechHelper.stop();
-    },
-    [],
-  );
+    };
+  }, []);
 
   const done = visible >= script.length && !typing;
   const shown = script.slice(0, outcome ? script.length : visible);
@@ -181,13 +185,16 @@ export default function WeChatSim({ xray, outcome, onChoose, onLiveCue, onStageP
     soundEngine.playSoftTap();
 
     const nextRound = sessionRef.current.round + 1;
+    const request = requestScopeRef.current.start();
     const llmReply = await requestLlmScamReply({
       scenarioId: 'case01',
       userInput: content,
       history,
       round: nextRound,
       quizConfig,
+      signal: request.signal,
     });
+    if (!requestScopeRef.current.isCurrent(request)) return;
 
     const result =
       llmReply ??
@@ -198,6 +205,7 @@ export default function WeChatSim({ xray, outcome, onChoose, onLiveCue, onStageP
         );
         chatTimers.current.push(t);
       }));
+    if (!requestScopeRef.current.isCurrent(request)) return;
 
     if (llmReply) {
       sessionRef.current.round = nextRound;

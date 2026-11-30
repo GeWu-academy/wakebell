@@ -8,6 +8,7 @@ import type { SimProps, UrlSegment } from '../../types';
 import { requestLlmScamReply } from '../../utils/llmScamEngine';
 import type { ChatTurn } from '../../utils/llmScamEngine';
 import { createDialogueSession, evaluateCase03Reply } from '../../utils/scamDialogueEngine';
+import { RequestScope } from '../../utils/requestScope';
 import { soundEngine } from '../../utils/soundEngine';
 import { stickToBottom } from '../../utils/stickToBottom';
 import { BreachMark, RedPenCircle } from '../RedPenUnderline';
@@ -45,6 +46,7 @@ export default function SmsBrowserSim({ xray, outcome, onChoose, onLiveCue, onSt
   const inputRef = useRef<HTMLInputElement | null>(null);
   const timersRef = useRef<number[]>([]);
   const sessionRef = useRef(createDialogueSession());
+  const requestScopeRef = useRef(new RequestScope());
 
   const report = useMemo(() => dissectUrl(PHISH_URL), []);
 
@@ -54,12 +56,14 @@ export default function SmsBrowserSim({ xray, outcome, onChoose, onLiveCue, onSt
     return stickToBottom(node);
   }, [stage]);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const requestScope = new RequestScope();
+    requestScopeRef.current = requestScope;
+    return () => {
       timersRef.current.forEach((t) => window.clearTimeout(t));
-    },
-    [],
-  );
+      requestScope.dispose();
+    };
+  }, []);
 
   const openBrowser = () => {
     soundEngine.playPaperFlip();
@@ -89,12 +93,15 @@ export default function SmsBrowserSim({ xray, outcome, onChoose, onLiveCue, onSt
     soundEngine.playSoftTap();
 
     const nextRound = sessionRef.current.round + 1;
+    const request = requestScopeRef.current.start();
     const llmReply = await requestLlmScamReply({
       scenarioId: 'case03',
       userInput: content,
       history,
       round: nextRound,
+      signal: request.signal,
     });
+    if (!requestScopeRef.current.isCurrent(request)) return;
 
     const result =
       llmReply ??
@@ -102,6 +109,7 @@ export default function SmsBrowserSim({ xray, outcome, onChoose, onLiveCue, onSt
         const t = window.setTimeout(() => resolve(evaluateCase03Reply(content, sessionRef.current)), 580);
         timersRef.current.push(t);
       }));
+    if (!requestScopeRef.current.isCurrent(request)) return;
 
     if (llmReply) {
       sessionRef.current.round = nextRound;
