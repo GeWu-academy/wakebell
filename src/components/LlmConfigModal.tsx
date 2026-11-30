@@ -149,11 +149,12 @@ export default function LlmConfigModal({ open, onClose }: LlmConfigModalProps) {
             {/* 填写接口与 Key */}
             <div className="mt-3 space-y-2">
               <div>
-                <label className="t-xs mb-1 flex items-center gap-1 font-bold text-[#3f3a33]">
+                <label htmlFor="llm-api-key" className="t-xs mb-1 flex items-center gap-1 font-bold text-[#3f3a33]">
                   <KeyRound size={12} className="text-[#C81E1E]" />
                   2. API Key（仅保存在当前浏览器本地或 .env）
                 </label>
                 <input
+                  id="llm-api-key"
                   type="password"
                   value={apiKey}
                   onChange={(e) => setApiKey(e.target.value)}
@@ -164,8 +165,9 @@ export default function LlmConfigModal({ open, onClose }: LlmConfigModalProps) {
 
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div>
-                  <label className="t-xs mb-1 block font-bold text-[#57534E]">接口 Base URL</label>
+                  <label htmlFor="llm-base-url" className="t-xs mb-1 block font-bold text-[#57534E]">接口 Base URL</label>
                   <input
+                    id="llm-base-url"
                     type="text"
                     value={baseUrl}
                     onChange={(e) => setBaseUrl(e.target.value)}
@@ -173,8 +175,9 @@ export default function LlmConfigModal({ open, onClose }: LlmConfigModalProps) {
                   />
                 </div>
                 <div>
-                  <label className="t-xs mb-1 block font-bold text-[#57534E]">模型名称 Model</label>
+                  <label htmlFor="llm-model" className="t-xs mb-1 block font-bold text-[#57534E]">模型名称 Model</label>
                   <input
+                    id="llm-model"
                     type="text"
                     value={model}
                     onChange={(e) => setModel(e.target.value)}
