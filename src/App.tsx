@@ -1,10 +1,7 @@
 import { Sparkles, X } from 'lucide-react';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import DrillArena from './components/DrillArena/DrillArena';
 import HeaderFolderTabs from './components/HeaderFolderTabs';
-import SafetyTalisman from './components/SafetyTalisman/SafetyTalisman';
-import ScamMirror from './components/ScamMirror/ScamMirror';
 import { scenarioIds, scenarioMap } from './data/scenarios';
 import type {
   AppContextValue,
@@ -18,6 +15,10 @@ import { soundEngine } from './utils/soundEngine';
 import { speechHelper } from './utils/speechHelper';
 
 const AppContext = createContext<AppContextValue | null>(null);
+
+const DrillArena = lazy(() => import('./components/DrillArena/DrillArena'));
+const SafetyTalisman = lazy(() => import('./components/SafetyTalisman/SafetyTalisman'));
+const ScamMirror = lazy(() => import('./components/ScamMirror/ScamMirror'));
 
 export function useApp(): AppContextValue {
   const ctx = useContext(AppContext);
@@ -248,9 +249,17 @@ export default function App() {
 
         <main className="relative z-10 flex-1">
           <div key={tab} className="tab-stage-in">
-            {tab === 'drill' ? <DrillArena /> : null}
-            {tab === 'mirror' ? <ScamMirror /> : null}
-            {tab === 'talisman' ? <SafetyTalisman /> : null}
+            <Suspense
+              fallback={
+                <div className="px-6 py-16 text-center text-sm font-semibold text-[#6b6154]" role="status">
+                  正在展开卷宗…
+                </div>
+              }
+            >
+              {tab === 'drill' ? <DrillArena /> : null}
+              {tab === 'mirror' ? <ScamMirror /> : null}
+              {tab === 'talisman' ? <SafetyTalisman /> : null}
+            </Suspense>
           </div>
         </main>
 
