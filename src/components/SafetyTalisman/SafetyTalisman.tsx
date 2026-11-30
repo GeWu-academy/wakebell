@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { useApp } from '../../App';
 import type { TalismanForm, TalismanStyle } from '../../types';
+import { copyTextToClipboard } from '../../utils/clipboard';
 import { soundEngine } from '../../utils/soundEngine';
 import { useVoicePrint } from '../../utils/voicePrintStore';
 import VoiceCloneRecorder from '../VoiceCloneRecorder';
@@ -75,6 +76,7 @@ export default function SafetyTalisman() {
   const [kidName, setKidName] = useState(() => quizConfig?.kidName || '豆豆');
   const [secretAnswer, setSecretAnswer] = useState(() => quizConfig?.secretAnswer || '旺财');
   const [copiedLink, setCopiedLink] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
 
   const [exporting, setExporting] = useState(false);
   const [exported, setExported] = useState(false);
@@ -141,10 +143,14 @@ export default function SafetyTalisman() {
 
   const copyQuizUrl = async () => {
     const url = buildQuizUrl();
+    setCopyError(null);
+    setCopiedLink(false);
     try {
-      await navigator.clipboard.writeText(url);
+      await copyTextToClipboard(url);
     } catch {
-      /* fallback */
+      setCopiedLink(false);
+      setCopyError('复制失败：请允许浏览器剪贴板权限后重试。');
+      return;
     }
     setCopiedLink(true);
     soundEngine.playSuccessChime();
@@ -464,8 +470,14 @@ export default function SafetyTalisman() {
               </button>
             </div>
 
+            {copyError ? (
+              <p role="alert" className="fade-up t-xs mt-2 rounded-[2px] border border-[#C81E1E]/35 bg-[#FEF2F2] px-2.5 py-1.5 font-bold text-[#991B1B]">
+                {copyError}
+              </p>
+            ) : null}
+
             {copiedLink ? (
-              <p className="fade-up t-xs mt-2 rounded-[2px] border border-[#15803D]/35 bg-[#F0FDF4] px-2.5 py-1.5 font-bold text-[#116230]">
+              <p role="status" className="fade-up t-xs mt-2 rounded-[2px] border border-[#15803D]/35 bg-[#F0FDF4] px-2.5 py-1.5 font-bold text-[#116230]">
                 专属考卷链接已复制到剪贴板，粘贴发给爸妈即可直接开考！
               </p>
             ) : null}

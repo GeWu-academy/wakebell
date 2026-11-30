@@ -17,6 +17,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../App';
 import { analyzeText, sampleCases } from '../../data/scamRules';
 import type { MatchSpan, ScanResult, ScenarioId } from '../../types';
+import { copyTextToClipboard } from '../../utils/clipboard';
 import { soundEngine } from '../../utils/soundEngine';
 import { speechHelper } from '../../utils/speechHelper';
 import CinnabarStamp from '../CinnabarStamp';
@@ -63,6 +64,7 @@ export default function ScamMirror() {
   const [scanning, setScanning] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [copiedWarn, setCopiedWarn] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const debounceRef = useRef<number | null>(null);
   const scanTimer = useRef<number | null>(null);
 
@@ -157,10 +159,13 @@ export default function ScamMirror() {
   }, [empty, result]);
 
   const copyFamilyAlert = async () => {
+    setCopyError(null);
+    setCopiedWarn(false);
     try {
-      await navigator.clipboard.writeText(familyAlertCopy);
+      await copyTextToClipboard(familyAlertCopy);
     } catch {
-      /* ignore */
+      setCopyError('复制失败：请允许浏览器剪贴板权限，或长按上方话术手动复制。');
+      return;
     }
     setCopiedWarn(true);
     soundEngine.playSuccessChime();
@@ -310,6 +315,11 @@ export default function ScamMirror() {
               {copiedWarn ? <Check size={15} strokeWidth={2.8} /> : <Copy size={14} strokeWidth={2.5} />}
               {copiedWarn ? '已复制！直接去家族群粘贴劝阻' : '复制这段大白话提醒发给家人'}
             </button>
+            {copyError ? (
+              <p role="alert" className="t-xs mt-2 rounded-[2px] border border-[#C81E1E]/35 bg-[#FEF2F2] px-2.5 py-1.5 font-bold text-[#991B1B]">
+                {copyError}
+              </p>
+            ) : null}
           </section>
 
           {/* 便签二：全国官方真专线核实速查签 */}
