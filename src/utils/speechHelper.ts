@@ -40,6 +40,7 @@ class SpeechHelper {
   private supported: boolean;
   private voiceBound = false;
   private currentAudio: HTMLAudioElement | null = null;
+  private currentOnEnd: (() => void) | null = null;
   private queueId = 0;
   private ttsCache = new Map<string, string>();
 
@@ -181,22 +182,31 @@ class SpeechHelper {
       return;
     }
 
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      if (this.currentOnEnd === done) this.currentOnEnd = null;
+      options.onEnd?.();
+    };
+    this.currentOnEnd = done;
+
     const relPath =
       (options.clipId ? VOICE_BY_ID[options.clipId] : undefined) ??
       VOICE_BY_TEXT[normalizeSpeechKey(content)];
 
     const fallbackToWebSpeech = () => {
       if (options.allowWebSpeechFallback === false) {
-        options.onEnd?.();
+        done();
         return;
       }
-      this.speakWithWebSpeech(content, options);
+      this.speakWithWebSpeech(content, { ...options, onEnd: done });
     };
 
     if (relPath && typeof window !== 'undefined') {
       const base = import.meta.env.BASE_URL || './';
       const normalizedBase = base.endsWith('/') ? base : `${base}/`;
-      this.playAudioUrl(`${normalizedBase}${relPath}`, options.onEnd, fallbackToWebSpeech);
+      this.playAudioUrl(`${normalizedBase}${relPath}`, done, fallbackToWebSpeech);
       return;
     }
 
@@ -205,7 +215,7 @@ class SpeechHelper {
       const cacheKey = `${options.role}::${content}`;
       const cached = this.ttsCache.get(cacheKey);
       if (cached) {
-        this.playAudioUrl(cached, options.onEnd, fallbackToWebSpeech);
+        this.playAudioUrl(cached, done, fallbackToWebSpeech);
         return;
       }
 
@@ -218,7 +228,7 @@ class SpeechHelper {
           const blobUrl = URL.createObjectURL(blob);
           this.ttsCache.set(cacheKey, blobUrl);
           if (token !== this.queueId) return;
-          this.playAudioUrl(blobUrl, options.onEnd, fallbackToWebSpeech);
+          this.playAudioUrl(blobUrl, done, fallbackToWebSpeech);
         })
         .catch(() => {
           if (token !== this.queueId) return;
@@ -255,6 +265,8 @@ class SpeechHelper {
   /** 立即打断当前播报（含队列、MP3、自定义声线与系统 TTS） */
   stop() {
     this.queueId += 1;
+    const finish = this.currentOnEnd;
+    this.currentOnEnd = null;
     voicePrintStore.stopPlayback();
     if (this.currentAudio) {
       try {
@@ -265,12 +277,16 @@ class SpeechHelper {
       }
       this.currentAudio = null;
     }
-    if (!this.supported) return;
+    if (!this.supported) {
+      finish?.();
+      return;
+    }
     try {
       window.speechSynthesis.cancel();
     } catch {
       /* ignore */
     }
+    finish?.();
   }
 }
 
