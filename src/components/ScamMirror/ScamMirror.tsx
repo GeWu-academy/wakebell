@@ -63,6 +63,7 @@ export default function ScamMirror() {
   const [scanning, setScanning] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [copiedWarn, setCopiedWarn] = useState(false);
+  const [copyError, setCopyError] = useState(false);
   const debounceRef = useRef<number | null>(null);
   const scanTimer = useRef<number | null>(null);
 
@@ -157,10 +158,14 @@ export default function ScamMirror() {
   }, [empty, result]);
 
   const copyFamilyAlert = async () => {
+    setCopyError(false);
     try {
       await navigator.clipboard.writeText(familyAlertCopy);
     } catch {
-      /* ignore */
+      setCopiedWarn(false);
+      setCopyError(true);
+      soundEngine.playAlertBeep();
+      return;
     }
     setCopiedWarn(true);
     soundEngine.playSuccessChime();
@@ -304,12 +309,17 @@ export default function ScamMirror() {
             <button
               type="button"
               onClick={copyFamilyAlert}
-              className={`btn mt-2 w-full px-3 text-[13.5px] ${copiedWarn ? 'btn-pine' : 'btn-ghost'}`}
+              className={`btn mt-2 w-full px-3 text-[13.5px] ${copiedWarn ? 'btn-pine' : copyError ? 'btn-amber' : 'btn-ghost'}`}
               style={{ minHeight: 40 }}
             >
-              {copiedWarn ? <Check size={15} strokeWidth={2.8} /> : <Copy size={14} strokeWidth={2.5} />}
-              {copiedWarn ? '已复制！直接去家族群粘贴劝阻' : '复制这段大白话提醒发给家人'}
+              {copiedWarn ? <Check size={15} strokeWidth={2.8} /> : copyError ? <AlertTriangle size={14} strokeWidth={2.5} /> : <Copy size={14} strokeWidth={2.5} />}
+              {copiedWarn ? '已复制！直接去家族群粘贴劝阻' : copyError ? '复制失败，点此重试' : '复制这段大白话提醒发给家人'}
             </button>
+            {copyError ? (
+              <p role="alert" className="fade-up t-xs mt-2 rounded-[2px] border border-[#C81E1E]/35 bg-[#FEF2F2] px-2.5 py-1.5 font-bold text-[#991B1B]">
+                复制失败，请检查浏览器剪贴板权限后重试，或手动选中上方文字复制。
+              </p>
+            ) : null}
           </section>
 
           {/* 便签二：全国官方真专线核实速查签 */}
