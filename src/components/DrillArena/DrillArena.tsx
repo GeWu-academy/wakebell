@@ -6,6 +6,7 @@ import type { LiveCue, ScenarioId } from '../../types';
 import { isLlmReady } from '../../utils/llmScamEngine';
 import { soundEngine } from '../../utils/soundEngine';
 import { speechHelper } from '../../utils/speechHelper';
+import { consumeSearchParam } from '../../utils/urlState';
 import { useVoicePrint } from '../../utils/voicePrintStore';
 import LlmConfigModal from '../LlmConfigModal';
 import { BreachMark } from '../RedPenUnderline';
@@ -92,8 +93,13 @@ export default function DrillArena() {
 
   /* 深链演示：?result=A 可直接落到某个结局，便于投屏讲解 */
   useEffect(() => {
-    const key = new URLSearchParams(window.location.search).get('result');
-    if (!key) return;
+    const { value: key, search } = consumeSearchParam(window.location.search, 'result');
+    if (key === null) return;
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${window.location.pathname}${search}${window.location.hash}`,
+    );
     const current = scenarioMap[activeScenario];
     const preset = current.outcomes[key];
     if (preset) recordOutcome(current.id, preset.kind, key);
