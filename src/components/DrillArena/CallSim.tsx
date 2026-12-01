@@ -6,6 +6,7 @@ import type { SimProps } from '../../types';
 import { requestLlmScamReply } from '../../utils/llmScamEngine';
 import type { ChatTurn } from '../../utils/llmScamEngine';
 import { createDialogueSession, evaluateCase02Reply } from '../../utils/scamDialogueEngine';
+import { RequestScope } from '../../utils/requestScope';
 import { soundEngine } from '../../utils/soundEngine';
 import { speechHelper } from '../../utils/speechHelper';
 import { useVoicePrint, voicePrintStore } from '../../utils/voicePrintStore';
@@ -51,6 +52,7 @@ export default function CallSim({ xray, outcome, onChoose, onRingingChange, onLi
   const chatTimers = useRef<number[]>([]);
   const sessionRef = useRef(createDialogueSession());
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const requestScopeRef = useRef(new RequestScope());
 
   const allFound = found.length === 3;
 
@@ -70,16 +72,18 @@ export default function CallSim({ xray, outcome, onChoose, onRingingChange, onLi
   }, [answered, outcome, onRingingChange]);
 
   /* 组件卸载兜底 */
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const requestScope = new RequestScope();
+    requestScopeRef.current = requestScope;
+    return () => {
       soundEngine.stopRingtone();
       speechHelper.stop();
       if (toastTimer.current) window.clearTimeout(toastTimer.current);
       if (autoTimer.current) window.clearTimeout(autoTimer.current);
       chatTimers.current.forEach((t) => window.clearTimeout(t));
-    },
-    [],
-  );
+      requestScope.dispose();
+    };
+  }, []);
 
   /* 通话计时 */
   useEffect(() => {
@@ -166,12 +170,15 @@ export default function CallSim({ xray, outcome, onChoose, onRingingChange, onLi
     soundEngine.playSoftTap();
 
     const nextRound = sessionRef.current.round + 1;
+    const request = requestScopeRef.current.start();
     const llmReply = await requestLlmScamReply({
       scenarioId: 'case02',
       userInput: content,
       history: historyRef.current,
       round: nextRound,
+      signal: request.signal,
     });
+    if (!requestScopeRef.current.isCurrent(request)) return;
 
     const result =
       llmReply ??
@@ -179,6 +186,7 @@ export default function CallSim({ xray, outcome, onChoose, onRingingChange, onLi
         const t = window.setTimeout(() => resolve(evaluateCase02Reply(content, sessionRef.current)), 580);
         chatTimers.current.push(t);
       }));
+    if (!requestScopeRef.current.isCurrent(request)) return;
 
     if (llmReply) {
       sessionRef.current.round = nextRound;
