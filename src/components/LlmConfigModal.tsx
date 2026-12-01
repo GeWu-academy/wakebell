@@ -1,7 +1,13 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Cpu, KeyRound, Loader2, Sparkles, Trash2, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { getLlmConfig, LLM_PRESETS, resolveChatEndpoint, saveLlmConfig } from '../utils/llmScamEngine';
+import { useEffect, useRef, useState } from 'react';
+import {
+  getLlmConfig,
+  LLM_PRESETS,
+  LLM_TEST_TIMEOUT_MS,
+  saveLlmConfig,
+  testLlmConnectivity,
+} from '../utils/llmScamEngine';
 
 interface LlmConfigModalProps {
   open: boolean;
@@ -19,6 +25,8 @@ export default function LlmConfigModal({ open, onClose }: LlmConfigModalProps) {
   const [model, setModel] = useState(LLM_PRESETS[0].model);
   const [testing, setTesting] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const requestRef = useRef<AbortController | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -29,6 +37,25 @@ export default function LlmConfigModal({ open, onClose }: LlmConfigModalProps) {
     setStatusMsg(null);
   }, [open]);
 
+  useEffect(() => {
+    if (open) return;
+    requestRef.current?.abort();
+    requestRef.current = null;
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setTesting(false);
+  }, [open]);
+
+  useEffect(
+    () => () => {
+      requestRef.current?.abort();
+      if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+    },
+    [],
+  );
+
   const testAndSave = async () => {
     const cleanKey = apiKey.trim();
     const cleanBase = baseUrl.trim().replace(/\/+$/, '');
@@ -38,37 +65,48 @@ export default function LlmConfigModal({ open, onClose }: LlmConfigModalProps) {
       return;
     }
 
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+
     setTesting(true);
     setStatusMsg(null);
     try {
-      const res = await fetch(resolveChatEndpoint(cleanBase), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${cleanKey}`,
-        },
-        body: JSON.stringify({
-          model: cleanModel,
-          max_tokens: 64,
-          messages: [{ role: 'user', content: '回复OK' }],
-        }),
-      });
-      if (!res.ok) {
-        const errText = await res.text().catch(() => '');
-        setStatusMsg({
-          ok: false,
-          text: `连接未通过（HTTP ${res.status}）：请检查平台、模型名与 API Key 是否匹配。${errText.slice(0, 60)}`,
-        });
-        setTesting(false);
+      const result = await testLlmConnectivity(
+        { apiKey: cleanKey, baseUrl: cleanBase, model: cleanModel },
+        { signal: controller.signal },
+      );
+      if (requestRef.current !== controller) return;
+      if (!result.ok) {
+        if (result.reason === 'aborted') return;
+        const text =
+          result.reason === 'timeout'
+            ? `连通性测试超时（${LLM_TEST_TIMEOUT_MS / 1000} 秒）：接口未响应，请检查网络、Base URL 或稍后重试。`
+            : result.reason === 'http'
+              ? `连接未通过（HTTP ${result.status}）：请检查平台、模型名与 API Key 是否匹配。${result.detail ?? ''}`
+              : '网络或跨域请求失败，请确认接口地址正确（推荐使用智谱/DeepSeek/硅基流动）。';
+        setStatusMsg({ ok: false, text });
         return;
       }
       saveLlmConfig({ apiKey: cleanKey, baseUrl: cleanBase, model: cleanModel });
       setStatusMsg({ ok: true, text: '连接成功！四大剧本已激活真·大模型多角色实时飙戏！' });
-      window.setTimeout(() => onClose(), 800);
+      closeTimerRef.current = window.setTimeout(() => {
+        closeTimerRef.current = null;
+        onClose();
+      }, 800);
     } catch {
-      setStatusMsg({ ok: false, text: '网络或跨域请求失败，请确认接口地址正确（推荐使用智谱/DeepSeek/硅基流动）。' });
+      if (requestRef.current === controller) {
+        setStatusMsg({ ok: false, text: '配置保存失败，请检查浏览器存储权限后重试。' });
+      }
     } finally {
-      setTesting(false);
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+        setTesting(false);
+      }
     }
   };
 

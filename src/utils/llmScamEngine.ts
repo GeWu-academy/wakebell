@@ -230,6 +230,63 @@ export function resolveChatEndpoint(baseUrl: string): string {
   return `${clean}/chat/completions`;
 }
 
+export const LLM_TEST_TIMEOUT_MS = 12_000;
+
+export type LlmConnectivityResult =
+  | { ok: true }
+  | { ok: false; reason: 'timeout' | 'http' | 'network' | 'aborted'; status?: number; detail?: string };
+
+/** 连通性测试：带固定超时和外部取消，避免请求永久挂起或在弹窗关闭后回写状态 */
+export async function testLlmConnectivity(
+  config: LlmConfig,
+  options: { signal?: AbortSignal; timeoutMs?: number; fetchImpl?: typeof fetch } = {},
+): Promise<LlmConnectivityResult> {
+  const { signal, timeoutMs = LLM_TEST_TIMEOUT_MS, fetchImpl = fetch } = options;
+  if (signal?.aborted) return { ok: false, reason: 'aborted' };
+
+  const controller = new AbortController();
+  const abortFromCaller = () => controller.abort();
+  let timedOut = false;
+  signal?.addEventListener('abort', abortFromCaller, { once: true });
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  try {
+    const res = await fetchImpl(resolveChatEndpoint(config.baseUrl), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${config.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: config.model,
+        max_tokens: 64,
+        messages: [{ role: 'user', content: '回复OK' }],
+      }),
+      signal: controller.signal,
+    });
+
+    if (signal?.aborted) return { ok: false, reason: 'aborted' };
+    if (timedOut) return { ok: false, reason: 'timeout' };
+    if (!res.ok) {
+      const detail = await res.text().catch(() => '');
+      if (signal?.aborted) return { ok: false, reason: 'aborted' };
+      if (timedOut) return { ok: false, reason: 'timeout' };
+      return { ok: false, reason: 'http', status: res.status, detail: detail.slice(0, 60) };
+    }
+    return { ok: true };
+  } catch {
+    if (signal?.aborted) return { ok: false, reason: 'aborted' };
+    if (timedOut) return { ok: false, reason: 'timeout' };
+    return { ok: false, reason: 'network' };
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener('abort', abortFromCaller);
+  }
+}
+
 export async function requestLlmScamReply(params: {
   scenarioId: ScenarioId;
   userInput: string;
