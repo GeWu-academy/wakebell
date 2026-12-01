@@ -174,6 +174,11 @@ function isOfficialHost(host: string): boolean {
   return OFFICIAL_HOSTS.some((d) => host === d || host.endsWith(`.${d}`));
 }
 
+/** .gov.uk / .gov.au 等各国政府专属注册后缀，任何子域都属于官方，不该按「塞 gov 伪装」处理 */
+function isGovRegistryHost(host: string): boolean {
+  return /(?:^|\.)gov\.[a-z]{2,3}$/i.test(host);
+}
+
 function splitHost(host: string): { body: string; tld: string } {
   const lower = host.toLowerCase();
   const compound = COMPOUND_TLDS.find((suffix) => lower.endsWith(suffix) && lower.length > suffix.length);
@@ -235,7 +240,7 @@ export function dissectUrl(raw: string): UrlReport {
     issues.push(`顶级后缀 ${tld} 是几块钱就能注册的廉价域名，正规政府与机构绝不会使用。`);
   }
 
-  const fakeGov = !official && GOV_TOKENS.some((token) => lowerHost.includes(token));
+  const fakeGov = !official && !isGovRegistryHost(lowerHost) && GOV_TOKENS.some((token) => lowerHost.includes(token));
   const fakeBrand = !official && !fakeGov && BRAND_TOKENS.some((token) => lowerHost.includes(token));
   const fakeOfficial = fakeGov || fakeBrand;
   if (fakeGov) {
