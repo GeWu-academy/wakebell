@@ -65,6 +65,14 @@ export default function ScamMirror() {
   const [copiedWarn, setCopiedWarn] = useState(false);
   const debounceRef = useRef<number | null>(null);
   const scanTimer = useRef<number | null>(null);
+  const speakTimer = useRef<number | null>(null);
+
+  const clearSpeakTimer = () => {
+    if (speakTimer.current) {
+      window.clearTimeout(speakTimer.current);
+      speakTimer.current = null;
+    }
+  };
 
   /* 接收从演练场一键送检的话术 */
   useEffect(() => {
@@ -89,6 +97,7 @@ export default function ScamMirror() {
   useEffect(
     () => () => {
       if (scanTimer.current) window.clearTimeout(scanTimer.current);
+      if (speakTimer.current) window.clearTimeout(speakTimer.current);
       speechHelper.stop();
     },
     [],
@@ -125,18 +134,26 @@ export default function ScamMirror() {
 
   const speakResult = () => {
     if (speaking) {
+      clearSpeakTimer();
       speechHelper.stop();
       setSpeaking(false);
       return;
     }
+    clearSpeakTimer();
     setSpeaking(true);
     const content = `${result.summary} ${result.dimensions.map((d) => `${d.name}，命中 ${d.hits.join('、')}`).join('。')}。建议：${result.advice.join(' ')}`;
     speechHelper.speak(content, {
       force: true,
       rate: 0.86,
-      onEnd: () => setSpeaking(false),
+      onEnd: () => {
+        clearSpeakTimer();
+        setSpeaking(false);
+      },
     });
-    window.setTimeout(() => setSpeaking(false), 28_000);
+    speakTimer.current = window.setTimeout(() => {
+      speakTimer.current = null;
+      setSpeaking(false);
+    }, 28_000);
   };
 
   const stampTone = result.level === 'high' ? 'cinnabar' : result.level === 'medium' ? 'amber' : 'pine';
