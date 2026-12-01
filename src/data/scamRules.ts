@@ -170,6 +170,12 @@ const COMPOUND_TLDS = ['.gov.cn', '.com.cn', '.net.cn', '.org.cn', '.edu.cn'];
 
 const IP_HOST = /^(\d{1,3}\.){3}\d{1,3}$/;
 
+/**
+ * 第一人称自报身份，例如「我是市局刑侦支队的」「这里是医保中心」「本局」「本中心」。
+ * 这是冒充类话术的核心特征——真机构不会用短信自报身份要求你配合。
+ */
+const SELF_CLAIM = /(?:我|我们|咱们?)\s*(?:就)?是|这里是|这边是|本(?:局|院|中心|支队|大队|行|平台|公司)/;
+
 function isOfficialHost(host: string): boolean {
   return OFFICIAL_HOSTS.some((d) => host === d || host.endsWith(`.${d}`));
 }
@@ -514,10 +520,15 @@ export function analyzeText(input: string): ScanResult {
 
   // 若文中仅包含正规官方白名单链接，且未触发任何资金、恐吓、李鬼链、高收益或境外号红线，
   // 则不把正常的机构名称（如「医保局」）误判为「身份冒充」。
+  //
+  // 但这个豁免必须排除「第一人称自报身份」的话术：骗子只要在消息里塞一个官方白名单域名
+  // （12306.cn、taobao.com、gov.cn…），就能把「冒充公检法」整条维度抹掉、分数归零。
+  // 「我是刑侦支队的」本身才是要判的东西，跟文中顺带出现的官方链接没有关系。
   const onlyOfficialUrls = urls.length > 0 && urls.every((u) => u.verdict === '正规官方域名');
   const hasHardRisk = dimensionHits.some((d) => d.dimension !== 3);
+  const hasSelfClaim = SELF_CLAIM.test(text);
   const finalDimensions =
-    onlyOfficialUrls && !hasHardRisk
+    onlyOfficialUrls && !hasHardRisk && !hasSelfClaim
       ? dimensionHits.filter((d) => d.dimension !== 3)
       : dimensionHits;
   const keptDimIds = new Set(finalDimensions.map((d) => d.dimension));
