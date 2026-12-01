@@ -199,8 +199,9 @@ function normalizeUrl(raw: string): string {
    URL 五段解剖
    -------------------------------------------------------------------------- */
 export function dissectUrl(raw: string): UrlReport {
+  const hasScheme = /^https?:\/\//i.test(raw.trim());
   const normalized = normalizeUrl(raw);
-  let protocol = 'http:';
+  let protocol = hasScheme ? 'http:' : '';
   let host = normalized.replace(/^https?:\/\//i, '').split('/')[0].split('?')[0];
   let path = '/';
 
@@ -223,7 +224,7 @@ export function dissectUrl(raw: string): UrlReport {
   const issues: string[] = [];
   let score = 0;
 
-  const plainHttp = !isHttps;
+  const plainHttp = hasScheme && !isHttps;
   if (plainHttp) {
     score += 10;
     issues.push('没有 HTTPS 加密（地址栏是 http://），你填的任何内容都是明文传输。');
@@ -264,9 +265,13 @@ export function dissectUrl(raw: string): UrlReport {
   const segments: UrlSegment[] = [
     {
       label: '① 协议',
-      value: `${protocol}//`,
+      value: hasScheme ? `${protocol}//` : '未填写协议',
       risk: plainHttp ? 'critical' : 'safe',
-      note: plainHttp ? 'http 无加密，内容可被中途窃取或篡改' : 'https 有传输加密，但不代表网站一定可信',
+      note: plainHttp
+        ? 'http 无加密，内容可被中途窃取或篡改'
+        : hasScheme
+          ? 'https 有传输加密，但不代表网站一定可信'
+          : '地址里没写协议，浏览器会优先尝试 https；未写协议本身不扣分',
     },
     {
       label: '② 域名主体',
