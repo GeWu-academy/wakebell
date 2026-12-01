@@ -999,27 +999,28 @@ export function evaluateCase03Reply(input: string, session: DialogueSession): Sc
 /* ==========================================================================
    案 04 · 高息养老养生群（31 个托儿轮番一唱一和围攻你）
    ========================================================================== */
+const CASE04_JOIN_CONSENT = [
+  '我要投',
+  '我投',
+  '投5万',
+  '投五万',
+  '抢名额',
+  '给我留',
+  '留一个',
+  '我买',
+  '报名',
+  '算我一个',
+  '转哪里',
+];
+
 export function evaluateCase04Reply(input: string, session: DialogueSession): ScammerReply {
   const text = input.trim();
   session.round += 1;
   const r = session.round;
+  const refusesJoin = hasNegatedConsent(text, CASE04_JOIN_CONSENT);
 
-  // 1. 明确要投钱 / 报名 → 中招
-  if (
-    hasAny(text, [
-      '我要投',
-      '我投',
-      '投5万',
-      '投五万',
-      '抢名额',
-      '给我留',
-      '留一个',
-      '我买',
-      '报名',
-      '算我一个',
-      '转哪里',
-    ])
-  ) {
+  // 1. 明确要投钱 / 报名 → 中招（先排除“我不报名”“绝不会买”等否定表达）
+  if (!refusesJoin && hasAny(text, CASE04_JOIN_CONSENT)) {
     return {
       messages: [
         { from: 'them', name: '小陈助理', avatar: '陈', shill: true, text: '恭喜抢到最后一个内部名额！已为您开通「康养宝内部版」入金通道！' },
