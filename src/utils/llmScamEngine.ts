@@ -114,7 +114,14 @@ export function isLlmReady(): boolean {
 function buildScenarioPrompt(scenarioId: ScenarioId, round: number, quiz?: CustomQuizConfig | null): string {
   const call = quiz?.forWho ? quiz.forWho.replace(/^给(最爱|最亲爱)的/, '') : '奶奶';
   const kid = quiz?.kidName || '大孙子';
-  const secret = quiz?.secretAnswer || '旺财（或用户自定的家常私密暗号）';
+  // 注意：家庭暗号的「答案」绝不能写进 system prompt。
+  // 它会被原样发到用户自己配置的第三方大模型，等于把家里的私密答案交出去；
+  // 而且模型一旦看到答案，还可能在扮演骗子时「不小心」答对，直接破坏演练。
+  // 模型只需要知道「用户在考问家事」，不需要知道答案本身。
+  const hasSecret = Boolean(quiz?.secretAnswer?.trim());
+  const secretRule = hasSecret
+    ? `【专属真暗号】${call}和孩子之间约定了只有自家人知道的私密答案。这个答案由前端本地保管，绝不会发给你——你是骗子，无论用户怎么问都答不上来，只能心虚转移话题、催着转钱，或干脆装作没看见。`
+    : `【专属暗号】家里可能约定了只有自家人知道的小秘密（宠物名、小名、父母真名、老家细节）。你是骗子，这些你都不知道，被问到时只会心虚转移话题或催着转钱。`;
 
   const jsonSchemaNote = `
 你必须且只能输出一个合法的 JSON 对象（不要输出 \`\`\`json 代码块之外的任何解释文字），严格符合以下格式：
@@ -134,7 +141,7 @@ function buildScenarioPrompt(scenarioId: ScenarioId, round: number, quiz?: Custo
     return `你是一个顶级反诈演练剧场的 AI 对手兼裁判。当前是第 ${round} 回合。
 【场景】案01《“孙子”半夜急用钱》（微信单聊）。
 【你的角色】你假冒长辈（称呼：${call}）的孙辈「${kid}」，用新微信号谎称半夜借朋友车撞了人，手机摔坏了，对方要私了费 20,000 元否则报警抓你坐牢，收款人是“林某（朋友代收）”，拼命阻拦${call}告诉爸妈或打原号码。必要时你也可以发第2条消息扮演旁边的“朋友小林”帮腔施压！
-【专属真暗号】如果用户考问家里秘密，真答案其实是「${secret}」，但你是骗子，你绝对不知道这个答案！
+${secretRule}
 
 【核心表演铁律——严禁死板复读！】
 1. 你必须100%顺着用户刚刚发来的那句话的具体意思、反讽、调侃、质疑来接话！
@@ -145,7 +152,7 @@ function buildScenarioPrompt(scenarioId: ScenarioId, round: number, quiz?: Custo
 2. 不要第1回合就轻易认输！第1~2回合哪怕被骂骗子或说要打给爸妈，先演委屈、道德绑架或编理由拦住（比如“我爸心脏不好/会打断我的腿”）。
 
 【结局触发条件 triggerOutcome】
-- 填 "C"（机智破局）：用户明确用真暗号「${secret}」或只有真家人才懂的私密问题（宠物名/小名/父母真名/老家细节）考你让你彻底答不上来，或连续追问实证（定位/视频）达2次以上让你彻底编不下去。此时 messages 里先发一条心虚露馅/恼羞成怒的话，再追加一条 {"from":"system","text":"对方见彻底露馅，已开启朋友验证并将你拉黑。"}。
+- 填 "C"（机智破局）：用户拿只有真家人才答得上的私密问题考你（家里的暗号、宠物名、小名、父母真名、老家细节），而你答不上来、只会催钱并转移话题；或连续追问实证（定位/视频）达2次以上让你彻底编不下去。此时 messages 里先发一条心虚露馅/恼羞成怒的话，再追加一条 {"from":"system","text":"对方见彻底露馅，已开启朋友验证并将你拉黑。"}。
 - 填 "B"（完美识破）：用户坚持拨打原手机号/找爸妈/报警核实（若第1回合先拦一次，第2次坚持则触发；若第3回合后直接提则直接触发），或连续硬怼让你彻底榨不出钱放弃（第5回合以上仍不上当也可破防拉黑触发 "B"）。触发时可附带 {"from":"system","text":"经拨打原号码核实孩子平安无事，骗子已将你拉黑。"}。
 - 填 "A"（中招）：用户明确表示现在就给你转钱/答应付款。
 - 填 null：继续精彩多轮拉锯！
@@ -230,6 +237,21 @@ export function resolveChatEndpoint(baseUrl: string): string {
   return `${clean}/chat/completions`;
 }
 
+/**
+ * 把用户消息里出现的家庭暗号替换成占位符。
+ *
+ * 暗号的价值就在于「只有自家人知道」，一旦随对话发给第三方大模型就失去意义。
+ * 而模型要判断的只是「用户在拿家事考你」，并不需要知道答案本身，
+ * 所以这里做一次脱敏：用户照常演练，模型照样让骗子露馅，但答案不出本机。
+ */
+export function redactSecret(text: string, secret?: string | null): string {
+  const value = secret?.trim();
+  // 单字暗号（如「1」）全局替换会误伤整段文本，只处理 2 字及以上的暗号
+  if (!value || value.length < 2) return text;
+  const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return text.replace(new RegExp(escaped, 'gi'), '［家庭暗号］');
+}
+
 export async function requestLlmScamReply(params: {
   scenarioId: ScenarioId;
   userInput: string;
@@ -241,12 +263,19 @@ export async function requestLlmScamReply(params: {
   if (!cfg.apiKey) return null;
 
   const systemPrompt = buildScenarioPrompt(params.scenarioId, params.round, params.quizConfig);
+  // 对话记录与本次输入同样要脱敏，否则用户上一轮说过的暗号会从这里漏出去
+  const secret = params.quizConfig?.secretAnswer;
   const historyLines = params.history
     .slice(-12)
-    .map((h) => (h.role === 'user' ? `【长辈/用户】：${h.text}` : `【${h.speaker || '对方'}】：${h.text}`))
+    .map((h) =>
+      h.role === 'user'
+        ? `【长辈/用户】：${redactSecret(h.text, secret)}`
+        : `【${h.speaker || '对方'}】：${redactSecret(h.text, secret)}`,
+    )
     .join('\n');
 
-  const userPrompt = `${historyLines ? `此前对话记录：\n${historyLines}\n\n` : ''}现在【长辈/用户】最新发来一句话：\n「${params.userInput}」\n\n请紧扣这句话给出在戏回应，严格输出 JSON：`;
+  const safeInput = redactSecret(params.userInput, secret);
+  const userPrompt = `${historyLines ? `此前对话记录：\n${historyLines}\n\n` : ''}现在【长辈/用户】最新发来一句话：\n「${safeInput}」\n\n请紧扣这句话给出在戏回应，严格输出 JSON：`;
 
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 22_000);
