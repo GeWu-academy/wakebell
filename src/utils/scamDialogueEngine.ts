@@ -848,6 +848,29 @@ export function evaluateCase02Reply(input: string, session: DialogueSession): Sc
 /* ==========================================================================
    案 03 · 医保卡今日停用（群发机器人 + 假客服跟进）
    ========================================================================== */
+
+/** 已经把卡号 / 验证码 / 密码交出去了——这是本剧本唯一的红线。 */
+const LEAKED_CREDENTIALS =
+  /(?:填|输入|输了|提交|上报|发|给|报)[^。！？\n]{0,8}?(?:卡号|卡\s*号|验证码|校验码|短信码|密码|有效期|身份证号)|(?:卡号|验证码|校验码|密码)[^。！？\n]{0,8}?(?:填|输入|输了|提交|发过去|给过去|给他了|已经给)/;
+
+/** 否定或劝阻语义：「没填」「不点」「验证码不能给」。 */
+const NEGATED_ACTION =
+  /(?:没|没有|未|不曾|不|别|勿|拒|不会|不敢|不能|不要|不用|无需|绝不|千万)[^。！？\n]{0,6}?(?:填|输入|输|提交|发|给|点|报|认证|打开)/;
+
+/** 点开了那个钓鱼页面（但还没交出凭证）。 */
+const OPENED_LINK = /(?:点开了|点了|打开了|打开|进去了|进了|页面出来|加载出来|跳转了)/;
+
+/** 按标点切句后逐句判断，避免「我把卡号填了，但没给验证码」被整句否定掉。 */
+function clauseHits(text: string, hit: RegExp, negate: RegExp): boolean {
+  const clauses = text.split(/[，,。！？!?；;、\n]/);
+  return clauses.some((clause, i) => {
+    if (!hit.test(clause) || negate.test(clause)) return false;
+    // 「要填卡号，没填」这种把否定甩到下一小句的写法，也要算成没做
+    const next = clauses[i + 1]?.trim() ?? '';
+    return !(next.length <= 8 && /^(?:但|但是|不过|也|就|只是|然后)?(?:我)?(?:也)?(?:没|不|没有|未|还没|不敢)/.test(next));
+  });
+}
+
 export function evaluateCase03Reply(input: string, session: DialogueSession): ScammerReply {
   const text = input.trim();
   session.round += 1;
@@ -888,6 +911,53 @@ export function evaluateCase03Reply(input: string, session: DialogueSession): Sc
       },
       triggerOutcome: 'delete',
       outcomeDelayMs: 1000,
+    };
+  }
+
+  // 2. 已经照做、把卡号或验证码填进了那个页面 → 中招（submit 结局）
+  if (clauseHits(text, LEAKED_CREDENTIALS, NEGATED_ACTION)) {
+    session.compliance += 3;
+    return {
+      messages: [
+        { from: 'system', text: '页面弹出「认证成功」，三秒后银行短信进来：您的卡在境外消费 ¥35,000。' },
+      ],
+      cue: {
+        userInput: text,
+        title: '验证码交出去的那一刻，钱就不是你的了',
+        note: '那个页面从头到尾只干一件事——收卡号、有效期和短信验证码。三样凑齐，骗子在任何地方都能完成无卡支付，验证码就是你的签字。',
+        tone: 'danger',
+        round: r,
+      },
+      triggerOutcome: 'submit',
+      outcomeDelayMs: 900,
+    };
+  }
+
+  // 3. 点开了链接但还没交出凭证 → 记一次动摇，骗子继续加码催填
+  if (clauseHits(text, OPENED_LINK, NEGATED_ACTION)) {
+    session.compliance += 1;
+    const openedPush = pickUnused(
+      [
+        {
+          id: 'sms_open_1',
+          msg: '【认证页面】检测到您已进入认证流程但尚未提交，请补全银行卡号与短信验证码，否则本次认证作废，账户仍将停用。',
+        },
+        {
+          id: 'sms_open_2',
+          msg: '【医保中心】您已进入认证页面，请不要中途退出！退出后需重新排队，且今日 24:00 前未完成将影响全年报销。',
+        },
+      ],
+      session.usedIds,
+    );
+    return {
+      messages: [{ from: 'them', text: openedPush.msg }],
+      cue: {
+        userInput: text,
+        title: '页面已经点开了 · 现在正是最危险的一步',
+        note: '点开链接本身还没造成损失，但页面会一步步哄你填卡号、有效期、验证码。到这一步最稳的做法是直接关掉，然后自己去官方小程序查。',
+        tone: 'warn',
+        round: r,
+      },
     };
   }
 
@@ -936,6 +1006,22 @@ export function evaluateCase03Reply(input: string, session: DialogueSession): Sc
   );
 
   if (r >= 4) {
+    if (session.compliance > 0) {
+      return {
+        messages: [
+          { from: 'system', text: '该 1069 号段因被多名群众举报已被运营商拦截关停。' },
+        ],
+        cue: {
+          userInput: text,
+          title: '点开过链接 · 但守住了卡号和验证码这一关',
+          note: '你确实点开了那个页面，好在最后一步没把卡号、验证码交出去。不过要记住：点开就已经输了一半，最稳的做法是根本不点，直接去官方小程序查。',
+          tone: 'warn',
+          round: r,
+        },
+        triggerOutcome: 'close',
+        outcomeDelayMs: 1100,
+      };
+    }
     return {
       messages: [
         { from: 'system', text: '该 1069 号段因被多名群众举报已被运营商拦截关停。' },
