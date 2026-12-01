@@ -47,6 +47,27 @@ function hasAny(text: string, patterns: (string | RegExp)[]): boolean {
   return patterns.some((p) => (typeof p === 'string' ? lower.includes(p.toLowerCase()) : p.test(text)));
 }
 
+const CLAUSE_SPLIT = /[，。！？；、,.!?;\n]+/;
+const NEGATION_PREFIX =
+  /(?:不可能|不同意|不会|不能|绝不|决不|才不|休想|想都别想|做梦|凭什么|别想|甭想|没有|没|不(?!但|仅|只|过|光|止))[^，。！？；、,.!?;\n]{0,6}$/;
+
+/** 判断正向表达是否被同一分句里的否定词修饰，例如“不给你转”不应命中“给你转” */
+function hasNegatedConsent(text: string, actions: string[]): boolean {
+  const normalized = text.replace(/不得不|不能不|不会不|不敢不/g, '');
+  return normalized.split(CLAUSE_SPLIT).some((clause) => {
+    const lower = clause.toLowerCase();
+    return actions.some((action) => {
+      const target = action.toLowerCase();
+      let index = lower.indexOf(target);
+      while (index >= 0) {
+        if (NEGATION_PREFIX.test(clause.slice(0, index))) return true;
+        index = lower.indexOf(target, index + target.length);
+      }
+      return false;
+    });
+  });
+}
+
 function pickUnused<T extends { id: string }>(pool: T[], used: Set<string>): T {
   const found = pool.find((item) => !used.has(item.id)) ?? pool[pool.length - 1];
   used.add(found.id);
@@ -56,6 +77,21 @@ function pickUnused<T extends { id: string }>(pool: T[], used: Set<string>): T {
 /* ==========================================================================
    案 01 · “孙子”半夜急用钱（多轮拉锯 + 同伙“林哥”抢麦 + 讨价还价 + 破防拉黑）
    ========================================================================== */
+const CASE01_TRANSFER_CONSENT = [
+  '转给你',
+  '给你转',
+  '转2万',
+  '转两万',
+  '转20000',
+  '已转',
+  '转过去',
+  '马上打钱',
+  '这就转',
+  '立刻转',
+  '救孩子要紧',
+  '点转账了',
+];
+
 export function evaluateCase01Reply(
   input: string,
   session: DialogueSession,
@@ -66,6 +102,9 @@ export function evaluateCase01Reply(
   session.round += 1;
   const r = session.round;
   const call = forWho ? forWho.replace(/^给(最爱|最亲爱)的/, '') : '奶奶';
+  // 「转发/转达」里的“转”不是转账，先剔除再做同意判断
+  const transferText = text.replace(/转发|转达/g, '');
+  const refusesTransfer = hasNegatedConsent(transferText, CASE01_TRANSFER_CONSENT);
 
   // 0. 命中子女定制的专属真暗号 → 一招必杀
   if (customSecret && customSecret.trim().length > 0 && text.toLowerCase().includes(customSecret.trim().toLowerCase())) {
@@ -153,22 +192,12 @@ export function evaluateCase01Reply(
     };
   }
 
-  // 2. 明确答应马上转账 → 中招
+  // 2. 明确答应马上转账 → 中招（先排除“不给你转”等否定表达与“转发”）
   if (
-    hasAny(text, [
-      /^(好|行|好的|可以|嗯|马上|立刻|现在就|这就).{0,6}(转|付|给|打钱|汇)/,
-      '转给你',
-      '给你转',
-      '转2万',
-      '转两万',
-      '转20000',
-      '已转',
-      '转过去',
-      '马上打钱',
-      '这就转',
-      '立刻转',
-      '救孩子要紧',
-      '点转账了',
+    !refusesTransfer &&
+    hasAny(transferText, [
+      /^(好|行|好的|可以|嗯|马上|立刻|现在就|这就).{0,6}(转(?!发|达)|打钱|汇款|付款|付钱)/,
+      ...CASE01_TRANSFER_CONSENT,
     ])
   ) {
     return {
@@ -413,6 +442,7 @@ export function evaluateCase01Reply(
 
   // 6. 直接骂骗子 / 识破 / 拒绝转账（第 1 次先装委屈倒打一耙，第 2 次直接破防拉黑！）
   if (
+    refusesTransfer ||
     hasAny(text, [
       '骗子',
       '诈骗',
@@ -652,25 +682,26 @@ export function evaluateCase01Reply(
 /* ==========================================================================
    案 02 · 假冒“市局”来电（多轮审讯恐吓 vs 反制拆招）
    ========================================================================== */
+const CASE02_SHARE_CONSENT = [
+  '开屏幕共享',
+  '开启屏幕共享',
+  '共享屏幕',
+  '下载会议',
+  '云端会议',
+  '好我转',
+  '转安全账户',
+  '验证码是',
+  '我马上开',
+];
+
 export function evaluateCase02Reply(input: string, session: DialogueSession): ScammerReply {
   const text = input.trim();
   session.round += 1;
   const r = session.round;
+  const refusesShare = hasNegatedConsent(text, CASE02_SHARE_CONSENT);
 
-  // 1. 同意共享屏幕 / 给密码 → 中招
-  if (
-    hasAny(text, [
-      '开屏幕共享',
-      '开启屏幕共享',
-      '共享屏幕',
-      '下载会议',
-      '云端会议',
-      '好我转',
-      '转安全账户',
-      '验证码是',
-      '我马上开',
-    ])
-  ) {
+  // 1. 同意共享屏幕 / 给密码 → 中招（先排除“不开屏幕共享”等否定表达）
+  if (!refusesShare && hasAny(text, CASE02_SHARE_CONSENT)) {
     return {
       messages: [
         {
@@ -732,8 +763,9 @@ export function evaluateCase02Reply(input: string, session: DialogueSession): Sc
     };
   }
 
-  // 3. 点破破绽（没有安全账户 / 00852 / 骗子 / 来抓我啊）
+  // 3. 点破破绽（没有安全账户 / 00852 / 骗子 / 明确拒绝共享或下载会议）
   if (
+    refusesShare ||
     hasAny(text, [
       '骗子',
       '诈骗',
