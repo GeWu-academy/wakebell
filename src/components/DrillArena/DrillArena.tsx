@@ -36,6 +36,9 @@ const CAUGHT_PUSH: Record<ScenarioId, { title: string; body: string }> = {
   case04: { title: '尾号 6682 理财入金 -¥50,000.00', body: '资金已流入非持牌私人账户，康养宝 App 无法提现' },
 };
 
+/** 跨 Tab 卸载保留，避免重新挂载演练场时重复播放同一结局 */
+let lastPlayedOutcome = '';
+
 export default function DrillArena() {
   const {
     activeScenario,
@@ -69,7 +72,6 @@ export default function DrillArena() {
   const [liveCue, setLiveCue] = useState<LiveCue | null>(null);
   const [stageProgress, setStageProgress] = useState(1);
   const panelRef = useRef<HTMLDivElement | null>(null);
-  const lastOutcome = useRef<string>('');
 
   const scenario = scenarioMap[activeScenario];
   const record = records[activeScenario];
@@ -113,8 +115,8 @@ export default function DrillArena() {
   /* 结局音效 + 语音定性（仅在结局发生变化时触发，避免切换 Tab 后重播） */
   useEffect(() => {
     const token = `${activeScenario}:${outcomeKey ?? 'none'}`;
-    if (token === lastOutcome.current) return;
-    lastOutcome.current = token;
+    if (token === lastPlayedOutcome) return;
+    lastPlayedOutcome = token;
     if (!outcome) return;
 
     if (outcome.kind === 'caught') {
@@ -150,7 +152,7 @@ export default function DrillArena() {
 
   const handleReplay = () => {
     soundEngine.playPaperFlip();
-    lastOutcome.current = '';
+    lastPlayedOutcome = '';
     setRinging(false);
     setLiveCue(null);
     setStageProgress(1);
