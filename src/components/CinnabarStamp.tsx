@@ -14,6 +14,12 @@ interface CinnabarStampProps {
   size?: StampSize;
   /** 是否播放落章音效 */
   withSound?: boolean;
+  /**
+   * 是否播放「砸落」入场动画。
+   * 已归档的结局在重新挂载时（切走页签再切回、切到别的案再切回来）
+   * 不该再看起来像刚盖了一次章，此时传 false 直接定格到落定状态。
+   */
+  animateOnMount?: boolean;
   /** 落章延迟，毫秒 */
   delay?: number;
   className?: string;
@@ -41,6 +47,7 @@ export default function CinnabarStamp({
   tone = 'cinnabar',
   size = 'md',
   withSound = true,
+  animateOnMount = true,
   delay = 0,
   className = '',
 }: CinnabarStampProps) {
@@ -59,7 +66,7 @@ export default function CinnabarStamp({
 
   return (
     <motion.div
-      initial={{ scale: 2.4, opacity: 0, rotate: -18 }}
+      initial={animateOnMount ? { scale: 2.4, opacity: 0, rotate: -18 } : false}
       animate={{ scale: 1, opacity: 0.92, rotate: -8 }}
       transition={{ type: 'spring', stiffness: 420, damping: 22, delay: delay / 1000 }}
       className={`stamp ${TONE_CLASS[tone]} ${className}`}
