@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { Activity, ArrowRight, Eye, EyeOff, Gift, RotateCcw, ScanSearch, Volume2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { LiveCue, Outcome, Scenario, ScenarioId } from '../../types';
+import { reviewClipIdFor } from '../../data/voiceManifest';
 import { speechHelper } from '../../utils/speechHelper';
 import CinnabarStamp from '../CinnabarStamp';
 import { RedPenArrow, RedPenUnderline } from '../RedPenUnderline';
@@ -98,6 +99,9 @@ export default function CaseFilePanel({
       : `第${scenario.index}案，${scenario.title}。场景简报：${scenario.brief}。骗子正在利用${scenario.pressure}。${scenario.pressureDetail}`;
     speechHelper.speak(text, {
       force: true,
+      // 复盘文案是现场拼接的，命中不了语音原文，必须显式指定本地语音片段，
+      // 否则只能回落到系统 TTS，音色与全站神经语音对不上。
+      clipId: outcome ? reviewClipIdFor(scenario.id, outcome.key) : undefined,
       onEnd: () => setReading(false),
     });
     if (readTimer.current) window.clearTimeout(readTimer.current);
