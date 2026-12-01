@@ -260,7 +260,7 @@ export default function WeChatSim({ xray, outcome, onChoose, onLiveCue, onStageP
     }
     if (outcome.key === 'C') {
       return [
-        { id: 'r1', from: 'me' as const, text: '那你说说咱家大黄狗叫啥名？' },
+        { id: 'r1', from: 'me' as const, text: quizConfig?.secretAnswer ? quizConfig.secretQuestion : '那你说说咱家大黄狗叫啥名？' },
         { id: 'r2', from: 'them' as const, text: '奶奶都火烧眉毛了别问这个了快转钱！' },
         { id: 'r3', from: 'system' as const, text: '对方已开启朋友验证，你还不是他（她）朋友。' },
       ];
