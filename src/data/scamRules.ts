@@ -235,8 +235,9 @@ export function dissectUrl(raw: string): UrlReport {
     issues.push(`顶级后缀 ${tld} 是几块钱就能注册的廉价域名，正规政府与机构绝不会使用。`);
   }
 
+  const hostLabels = lowerHost.split(/[.-]/);
   const fakeGov = !official && GOV_TOKENS.some((token) => lowerHost.includes(token));
-  const fakeBrand = !official && !fakeGov && BRAND_TOKENS.some((token) => lowerHost.includes(token));
+  const fakeBrand = !official && !fakeGov && BRAND_TOKENS.some((token) => hostLabels.includes(token));
   const fakeOfficial = fakeGov || fakeBrand;
   if (fakeGov) {
     score += 30;
