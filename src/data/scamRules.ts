@@ -433,7 +433,7 @@ function resolveOverlaps(spans: MatchSpan[]): MatchSpan[] {
   return kept.sort((a, b) => a.start - b.start);
 }
 
-function buildAdvice(level: RiskLevel): string[] {
+function buildAdvice(level: RiskLevel, hasHits = false): string[] {
   if (level === 'high') {
     return [
       '不点击、不回拨、不给验证码：这条消息直接删除，发送方立刻拉黑。',
@@ -444,6 +444,13 @@ function buildAdvice(level: RiskLevel): string[] {
   if (level === 'medium') {
     return [
       '先停手：把消息转发给子女，或拨打官方客服电话（不要用消息里给的号码）核实。',
+      '凡是限时处理、不许告诉家人的要求，一律按诈骗处理，不用再犹豫。',
+      '需要办业务，只从官方 App 或线下大厅进入，永远不要走别人递过来的链接。',
+    ];
+  }
+  if (hasHits) {
+    return [
+      '发现可疑点，但还不足以判定为骗局：先别照着做，把这条消息转发给子女一起看。',
       '凡是限时处理、不许告诉家人的要求，一律按诈骗处理，不用再犹豫。',
       '需要办业务，只从官方 App 或线下大厅进入，永远不要走别人递过来的链接。',
     ];
@@ -533,6 +540,8 @@ export function analyzeText(input: string): ScanResult {
 
   const rawScore = finalDimensions.reduce((sum, d) => sum + d.score, 0);
   const score = Math.min(100, rawScore);
+  // 有命中维度但分数没到定级线（身份冒充 20、高收益诱惑 15、异常号码 15 都会落在这里）
+  const hasHits = finalDimensions.length > 0;
 
   let level: RiskLevel = 'low';
   let levelLabel = '低风险 · 暂未发现典型套路';
@@ -545,9 +554,15 @@ export function analyzeText(input: string): ScanResult {
     level = 'medium';
     levelLabel = '高度可疑 · 务必核实';
     stampText = '存在套路';
+  } else if (hasHits) {
+    // 命中了维度但分数不足以定级时，不能说「暂未发现」——
+    // 否则顶部结论会和下面列出来的维度卡片（如「权威/亲友身份冒充」）自相矛盾，
+    // 长辈很可能因此把「冒充公检法」当成没事。
+    levelLabel = '低风险 · 但发现可疑点';
+    stampText = '存在疑点';
   }
 
-  const advice = buildAdvice(level);
+  const advice = buildAdvice(level, hasHits);
 
   let summary: string;
   if (text.trim().length === 0) {
@@ -556,6 +571,8 @@ export function analyzeText(input: string): ScanResult {
     summary = `这份内容命中了 ${finalDimensions.length} 个诈骗维度，风险评分 ${score} 分，属于高危骗局，请立即停止一切操作。`;
   } else if (score >= 25) {
     summary = `这份内容有 ${finalDimensions.length} 处可疑特征，风险评分 ${score} 分，先别急着照做，务必换一个渠道核实。`;
+  } else if (hasHits) {
+    summary = `这份内容有 ${finalDimensions.length} 处可疑特征，风险评分 ${score} 分，还不足以判定为骗局，但先别照着做，换个渠道核实更稳。`;
   } else {
     summary = `暂未发现典型诈骗套路，风险评分 ${score} 分。但涉及钱和验证码，仍要保持警惕。`;
   }
