@@ -32,6 +32,7 @@ export default function VoiceMicButton({
   const [fallbackHint, setFallbackHint] = useState(false);
   const sessionRef = useRef<{ stop: () => void } | null>(null);
   const latestTranscript = useRef('');
+  const stoppedByUser = useRef(false);
 
   useEffect(
     () => () => {
@@ -44,6 +45,7 @@ export default function VoiceMicButton({
     if (disabled) return;
 
     if (listening) {
+      stoppedByUser.current = true;
       sessionRef.current?.stop();
       setListening(false);
       return;
@@ -56,6 +58,7 @@ export default function VoiceMicButton({
 
     soundEngine.playSoftTap();
     latestTranscript.current = '';
+    stoppedByUser.current = false;
     const handle = startChineseVoiceListen({
       onTranscript: (text, isFinal) => {
         latestTranscript.current = text;
@@ -66,6 +69,11 @@ export default function VoiceMicButton({
       },
       onEnd: () => {
         setListening(false);
+        // 用户主动点按停止不算「没听到声音」，不要弹出模拟语音面板
+        if (stoppedByUser.current) {
+          stoppedByUser.current = false;
+          return;
+        }
         // 若用户点了麦克风但环境没有收到任何声音，贴心弹出模拟语音条方便评委一键体验
         if (!latestTranscript.current) {
           setShowPicker(true);
