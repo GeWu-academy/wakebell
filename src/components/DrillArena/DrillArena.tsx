@@ -92,11 +92,14 @@ export default function DrillArena() {
 
   /* 深链演示：?result=A 可直接落到某个结局，便于投屏讲解 */
   useEffect(() => {
-    const key = new URLSearchParams(window.location.search).get('result');
+    const url = new URL(window.location.href);
+    const key = url.searchParams.get('result');
     if (!key) return;
     const current = scenarioMap[activeScenario];
     const preset = current.outcomes[key];
     if (preset) recordOutcome(current.id, preset.kind, key);
+    url.searchParams.delete('result');
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
     // 仅在首次挂载时执行
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
