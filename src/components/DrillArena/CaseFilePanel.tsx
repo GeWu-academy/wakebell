@@ -30,6 +30,18 @@ const ATTACK_STEPS: Record<ScenarioId, { step: string; tactic: string; desc: str
   ],
 };
 
+/**
+ * 「朗读案情 / 朗读复盘」兜底复位定时器的时长估算。
+ *
+ * 本地神经语音实测约 4~5 字/秒（最长的一段复盘语音 47.6 秒），
+ * 这里按 2 字/秒（500ms/字）留足余量，保证兜底一定晚于真实音频结束；
+ * 上下限则避免极短或极长文本给出离谱的等待时间。
+ */
+function estimateReadAloudMs(text: string): number {
+  const estimated = text.replace(/\s+/g, '').length * 500;
+  return Math.min(180_000, Math.max(20_000, estimated));
+}
+
 interface CaseFilePanelProps {
   scenario: Scenario;
   outcome: Outcome | null;
@@ -102,10 +114,17 @@ export default function CaseFilePanel({
       // 复盘文案是现场拼接的，命中不了语音原文，必须显式指定本地语音片段，
       // 否则只能回落到系统 TTS，音色与全站神经语音对不上。
       clipId: outcome ? reviewClipIdFor(scenario.id, outcome.key) : undefined,
-      onEnd: () => setReading(false),
+      onEnd: () => {
+        if (readTimer.current) window.clearTimeout(readTimer.current);
+        readTimer.current = null;
+        setReading(false);
+      },
     });
     if (readTimer.current) window.clearTimeout(readTimer.current);
-    readTimer.current = window.setTimeout(() => setReading(false), 30_000);
+    // 兜底复位：正常路径由 onEnd 收尾，这里只防「播报静默失败后按钮永久卡住」。
+    // 固定 30 秒会短于预置语音（最长的一段复盘语音有 47.6 秒），
+    // 于是按钮会在还在朗读时提前变回「朗读案情」，再点一次就会从头重播。
+    readTimer.current = window.setTimeout(() => setReading(false), estimateReadAloudMs(text));
   };
 
   /* 实时心理施压温度计计算 */
