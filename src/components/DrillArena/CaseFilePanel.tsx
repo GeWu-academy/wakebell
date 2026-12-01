@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { Activity, ArrowRight, Eye, EyeOff, Gift, RotateCcw, ScanSearch, Volume2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { LiveCue, Outcome, Scenario, ScenarioId } from '../../types';
+import { soundEngine } from '../../utils/soundEngine';
 import { speechHelper } from '../../utils/speechHelper';
 import CinnabarStamp from '../CinnabarStamp';
 import { RedPenArrow, RedPenUnderline } from '../RedPenUnderline';
@@ -61,22 +62,29 @@ export default function CaseFilePanel({
   const [reading, setReading] = useState(false);
   const [impact, setImpact] = useState(false);
   const readTimer = useRef<number | null>(null);
+  const stampKey = outcome?.key ?? null;
+  // 挂载时就已经存在的结局不算「刚盖的章」：切回演练场、切走再切回本案时，
+  // 档案上不该再咣一声重盖一次。只有结局在本组件存活期间发生变化才落章。
+  const settledStampKey = useRef<string | null>(stampKey);
 
   useEffect(() => {
     setReading(false);
     if (readTimer.current) window.clearTimeout(readTimer.current);
   }, [scenario.id, outcome?.key]);
 
-  /* 盖章瞬间触发纸面震颤仪式感 */
+  /* 盖章瞬间：落章音 + 纸面震颤仪式感，只在结局真正变化时触发一次 */
   useEffect(() => {
-    if (!outcome) {
+    if (stampKey === settledStampKey.current) return;
+    settledStampKey.current = stampKey;
+    if (!stampKey) {
       setImpact(false);
       return;
     }
+    soundEngine.playStampThud();
     setImpact(true);
     const t = window.setTimeout(() => setImpact(false), 360);
     return () => window.clearTimeout(t);
-  }, [outcome]);
+  }, [stampKey]);
 
   useEffect(
     () => () => {
@@ -141,6 +149,8 @@ export default function CaseFilePanel({
 
   const stampTone = outcome ? (outcome.kind === 'caught' ? 'cinnabar' : 'pine') : 'cinnabar';
   const steps = ATTACK_STEPS[scenario.id];
+  // 仅在本组件存活期间结局发生变化的那一帧为 true，用于放行落章动画
+  const isFreshStamp = stampKey !== null && settledStampKey.current !== stampKey;
 
   return (
     <section
@@ -186,6 +196,8 @@ export default function CaseFilePanel({
                 serial={outcome.stampNo.replace('鉴定 ', '')}
                 tone={stampTone}
                 size={outcome.stamp.length > 4 ? 'sm' : 'md'}
+                withSound={false}
+                animateOnMount={isFreshStamp}
               />
             ) : (
               <div className="relative flex h-[72px] w-[72px] items-center justify-center rounded-full border border-dashed border-[#c0b199] text-center">
