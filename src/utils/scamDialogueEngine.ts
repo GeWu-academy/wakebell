@@ -102,7 +102,9 @@ export function evaluateCase01Reply(
   session.round += 1;
   const r = session.round;
   const call = forWho ? forWho.replace(/^给(最爱|最亲爱)的/, '') : '奶奶';
-  const refusesTransfer = hasNegatedConsent(text, CASE01_TRANSFER_CONSENT);
+  // 「转发/转达」里的“转”不是转账，先剔除再做同意判断
+  const transferText = text.replace(/转发|转达/g, '');
+  const refusesTransfer = hasNegatedConsent(transferText, CASE01_TRANSFER_CONSENT);
 
   // 0. 命中子女定制的专属真暗号 → 一招必杀
   if (customSecret && customSecret.trim().length > 0 && text.toLowerCase().includes(customSecret.trim().toLowerCase())) {
@@ -190,10 +192,13 @@ export function evaluateCase01Reply(
     };
   }
 
-  // 2. 明确答应马上转账 → 中招（先排除“不给你转”等否定表达）
+  // 2. 明确答应马上转账 → 中招（先排除“不给你转”等否定表达与“转发”）
   if (
     !refusesTransfer &&
-    hasAny(text, [/^(好|行|好的|可以|嗯|马上|立刻|现在就|这就).{0,6}(转|付|给|打钱|汇)/, ...CASE01_TRANSFER_CONSENT])
+    hasAny(transferText, [
+      /^(好|行|好的|可以|嗯|马上|立刻|现在就|这就).{0,6}(转(?!发|达)|打钱|汇款|付款|付钱)/,
+      ...CASE01_TRANSFER_CONSENT,
+    ])
   ) {
     return {
       messages: [{ from: 'them', text: `太谢谢${call}了！快点上面橙色卡片确认，钱一到我就安全了！` }],
