@@ -972,8 +972,10 @@ export function evaluateCase04Reply(input: string, session: DialogueSession): Sc
   session.round += 1;
   const r = session.round;
 
-  // 1. 明确要投钱 / 报名 → 中招
+  // 1. 明确要投钱 / 报名 → 中招（“不报名”“不投”这类否定表态不算）
+  const refusesJoin = hasAny(text, ['不报名', '别报名', '不投', '不买', '不参加', '不感兴趣', '没兴趣']);
   if (
+    !refusesJoin &&
     hasAny(text, [
       '我要投',
       '我投',
