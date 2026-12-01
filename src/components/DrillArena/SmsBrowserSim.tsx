@@ -430,12 +430,12 @@ export default function SmsBrowserSim({ xray, outcome, onChoose, onLiveCue, onSt
                     请补充以下信息完成实名核验
                   </p>
 
-                  <label className="p-tiny mt-1 block font-bold text-[#374151]">银行卡号</label>
+                  <p className="p-tiny mt-1 block font-bold text-[#374151]">银行卡号</p>
                   <div className="mt-0.5 flex items-center gap-1 rounded-[3px] border border-[#CBD5E1] bg-[#F8FAFC] px-2 py-1.5">
                     <span className="p-sm flex-1 font-mono tracking-widest text-[#334155]">6222 **** **** 6682</span>
                   </div>
 
-                  <label className="p-tiny mt-2 block font-bold text-[#374151]">短信验证码</label>
+                  <p className="p-tiny mt-2 block font-bold text-[#374151]">短信验证码</p>
                   <div className="mt-0.5 flex items-center gap-1 rounded-[3px] border border-[#CBD5E1] bg-[#F8FAFC] px-2 py-1.5">
                     <span className="p-sm flex-1 font-mono tracking-[0.4em] text-[#334155]">
                       {codeSent ? '839204' : '••••••'}

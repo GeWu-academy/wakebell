@@ -418,8 +418,9 @@ export default function SafetyTalisman() {
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="t-xs mb-1 block font-bold text-[#4a3a26]">孙辈 / 子女小名</label>
+                <label htmlFor="quiz-kid-name" className="t-xs mb-1 block font-bold text-[#4a3a26]">孙辈 / 子女小名</label>
                 <input
+                  id="quiz-kid-name"
                   value={kidName}
                   onChange={(e) => setKidName(e.target.value)}
                   className="paper-field"
@@ -428,8 +429,9 @@ export default function SafetyTalisman() {
                 />
               </div>
               <div>
-                <label className="t-xs mb-1 block font-bold text-[#4a3a26]">真暗号答案（仅家人知）</label>
+                <label htmlFor="quiz-secret-answer" className="t-xs mb-1 block font-bold text-[#4a3a26]">真暗号答案（仅家人知）</label>
                 <input
+                  id="quiz-secret-answer"
                   value={secretAnswer}
                   onChange={(e) => setSecretAnswer(e.target.value)}
                   className="paper-field"
