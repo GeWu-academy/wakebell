@@ -599,9 +599,9 @@ export default function CallSim({ xray, outcome, onChoose, onRingingChange, onLi
             <p className="p-sm tracking-[0.15em] text-white/80">屏幕正被远程控制</p>
             <p className="p-lg mt-1 font-black">银行验证码已泄露</p>
             <div className="mt-3 w-full space-y-1 rounded border border-white/30 bg-black/20 px-2.5 py-2 text-left">
-              <p className="p-tiny">21:04 尾号 6682 转出 ¥48,000</p>
-              <p className="p-tiny">21:05 尾号 6682 转出 ¥32,000</p>
-              <p className="p-tiny">21:06 信用卡预借现金 ¥18,000</p>
+              <p className="p-tiny">15:09 尾号 6682 转出 ¥48,000</p>
+              <p className="p-tiny">15:10 尾号 6682 转出 ¥32,000</p>
+              <p className="p-tiny">15:11 信用卡预借现金 ¥18,000</p>
             </div>
             <p className="p-tiny mt-3 leading-relaxed text-white/[0.85]">
               立刻断网、关机、挂失银行卡，
