@@ -351,7 +351,10 @@ export function extractUrls(text: string): RawUrl[] {
     match = fullUrl.exec(text);
   }
 
-  const bare = /\b(?:[a-z0-9][a-z0-9-]{0,62}\.)+(?:xyz|top|cc|vip|buzz|icu|club|shop|link|live|cn|com|net|org|info)(?:\/[^\s\u4e00-\u9fa5，。！？；：、）】」』"'<>]*)?/gi;
+  // 裸域名后缀必须覆盖 SHORT_LINKS 里的全部短链后缀（ly / im / cn …）。
+  // 漏掉 ly、im 会让「bit.ly/xxx」「suo.im/xxx」这类最常见的裸短链完全提取不到，
+  //  dissection 引擎和短链黑名单根本没机会看到它们。
+  const bare = /\b(?:[a-z0-9][a-z0-9-]{0,62}\.)+(?:xyz|top|cc|vip|buzz|icu|club|shop|link|live|cn|com|net|org|info|ly|im)(?:\/[^\s\u4e00-\u9fa5，。！？；：、）】」』"'<>]*)?/gi;
   let bareMatch = bare.exec(text);
   while (bareMatch !== null) {
     const start = bareMatch.index;
