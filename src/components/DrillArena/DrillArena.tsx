@@ -101,13 +101,18 @@ export default function DrillArena() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /* 切换案件：停掉一切声音，重置震动与实时教练批注 */
+  /* 切换案件：停掉旧案件的一切声音，重置震动与实时教练批注。
+     停声音 / 关震动必须放在 cleanup 里：React 会先跑完上一次 effect 的
+     cleanup，再挂载新组件并执行它的 effect。若放在 effect 体内，父组件的
+     effect 会在子 CallSim 的 effect 之后执行，把刚响起的来电铃声立刻掐断。 */
   useEffect(() => {
-    soundEngine.stopRingtone();
-    speechHelper.stop();
-    setRinging(false);
     setLiveCue(null);
     setStageProgress(1);
+    return () => {
+      soundEngine.stopRingtone();
+      speechHelper.stop();
+      setRinging(false);
+    };
   }, [activeScenario]);
 
   /* 结局音效 + 语音定性（仅在结局发生变化时触发，避免切换 Tab 后重播） */
