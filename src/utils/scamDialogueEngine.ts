@@ -986,6 +986,15 @@ export function evaluateCase04Reply(input: string, session: DialogueSession): Sc
       '报名',
       '算我一个',
       '转哪里',
+      // 「报一份 / 我参加」是群里最常见的应募说法，原列表只认「报名」，
+      // 说「好，我报一份」反而落不到入局结局。
+      '报一份',
+      '报一个',
+      '我参加',
+      '我要参加',
+      '我加入',
+      '算我一份',
+      '投一份',
     ])
   ) {
     return {
