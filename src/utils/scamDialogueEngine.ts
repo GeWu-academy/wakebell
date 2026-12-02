@@ -692,7 +692,25 @@ export function evaluateCase02Reply(input: string, session: DialogueSession): Sc
   }
 
   // 2. 挂断打 110 / 去派出所：第 1 回合假警官会拿“泄密罪”吓唬你，第 2 次坚持直接破防！
-  if (hasAny(text, ['挂断', '挂了', '110', '96110', '派出所', '报警', '去公安局', '当面', '找社区民警'])) {
+  if (
+    hasAny(text, [
+      '挂断',
+      '挂了',
+      // 「我要挂电话」是口语里最常见的挂断表达，原来只认「挂断/挂了」，
+      // 说「挂电话」会掉到普通拉锯分支，用户的反制动作得不到任何回应。
+      '挂电话',
+      '挂掉',
+      '我要挂',
+      '不聊了',
+      '110',
+      '96110',
+      '派出所',
+      '报警',
+      '去公安局',
+      '当面',
+      '找社区民警',
+    ])
+  ) {
     session.suspicion += 2;
     if (r === 1 && !session.usedIds.has('cop_block_110')) {
       session.usedIds.add('cop_block_110');
