@@ -143,9 +143,13 @@ export default function DrillArena() {
       const current = scenarioMap[activeScenario];
       const next = current.outcomes[key];
       if (!next) return;
+      // 结局一旦落定就锁住。各模拟器里的结局是 setTimeout 延迟触发的，
+      // 用户在等待期间还能继续操作（打字、点链接、点卡片），后一个结局
+      // 会把已经盖章的结局覆盖掉。
+      if (outcomeKeys[activeScenario]) return;
       recordOutcome(current.id, next.kind, key);
     },
-    [activeScenario, recordOutcome],
+    [activeScenario, outcomeKeys, recordOutcome],
   );
 
   const handleReplay = () => {
