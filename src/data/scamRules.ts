@@ -351,7 +351,7 @@ export function extractUrls(text: string): RawUrl[] {
     match = fullUrl.exec(text);
   }
 
-  const bare = /\b(?:[a-z0-9][a-z0-9-]{0,62}\.)+(?:xyz|top|cc|vip|buzz|icu|club|shop|link|live|cn|com|net|org|info)(?:\/[^\s\u4e00-\u9fa5，。！？；：、）】」』"'<>]*)?/gi;
+  const bare = /\b(?:[a-z0-9][a-z0-9-]{0,62}\.)+(?:xyz|top|cc|vip|buzz|icu|club|shop|link|live|cn|com|net|org|info)(?:\/[^\s\u4e00-\u9fa5，。！？；：、）】」』"'<>]*)/gi;
   let bareMatch = bare.exec(text);
   while (bareMatch !== null) {
     const start = bareMatch.index;
@@ -361,6 +361,21 @@ export function extractUrls(text: string): RawUrl[] {
       found.push({ raw: bareMatch[0], start, end });
     }
     bareMatch = bare.exec(text);
+  }
+
+  // 裸 IP 同理：dissectUrl 里写了 bareIp 的 25 分判定，但提取器只认字母域名，
+  // chat 里最常见的「192.168.1.1/login」形式根本到不了那一步。
+  // 必须带 /path 或 :port；否则「版本 3.14.15.92」这类版本号会被误判成钓鱼网址。
+  // 必须带 /path 或 :port，否则「版本 3.14.15.92」这类版本号会被误判成钓鱼网址
+  const ipLiteral = /\b(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5}\/?|\/[^\s\u4e00-\u9fa5，。！？；：、）】」』"'<>]*)/gi;
+  let ipMatch = ipLiteral.exec(text);
+  while (ipMatch !== null) {
+    const start = ipMatch.index;
+    const end = start + ipMatch[0].length;
+    if (!found.some((u) => start < u.end && end > u.start)) {
+      found.push({ raw: ipMatch[0], start, end });
+    }
+    ipMatch = ipLiteral.exec(text);
   }
 
   return found.sort((a, b) => a.start - b.start);
