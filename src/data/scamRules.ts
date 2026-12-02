@@ -162,7 +162,22 @@ const OFFICIAL_HOSTS = [
 
 const RISKY_TLDS = ['.xyz', '.top', '.cc', '.vip', '.buzz', '.icu', '.club', '.shop', '.link', '.live'];
 
-const SHORT_LINKS = ['t.cn', 'dwz.cn', 'bit.ly', 'url.cn', 'suo.im', 'sourl.cn', 'w.url.cn'];
+const SHORT_LINKS = [
+  't.cn',
+  'dwz.cn',
+  'bit.ly',
+  'url.cn',
+  'suo.im',
+  'sourl.cn',
+  'w.url.cn',
+  // 补齐常见短链，否则这些链接在照妖镜里会被判「暂未发现明显问题」。
+  'tinyurl.com',
+  'goo.gl',
+  'is.gd',
+  'cutt.ly',
+  'rebrand.ly',
+  't.co',
+];
 
 const GOV_TOKENS = ['gov', 'yibao', 'police'];
 const BRAND_TOKENS = ['bank', 'wechat', 'alipay', 'kuaidi', 'jingdong', 'taobao', '10086'];
