@@ -442,6 +442,7 @@ export default function SmsBrowserSim({ xray, outcome, onChoose, onLiveCue, onSt
                     </span>
                     <button
                       type="button"
+                      disabled={codeSent}
                       onClick={() => {
                         setCodeSent(true);
                         onStageProgress?.(3);
@@ -454,7 +455,11 @@ export default function SmsBrowserSim({ xray, outcome, onChoose, onLiveCue, onSt
                           round: 1,
                         });
                       }}
-                      className="p-tiny rounded-sm bg-[#E0EAFF] px-1.5 py-0.5 font-bold text-[#1D4ED8] hover:bg-[#BFDBFE]"
+                      className={`p-tiny rounded-sm px-1.5 py-0.5 font-bold ${
+                        codeSent
+                          ? 'cursor-not-allowed bg-[#EEF2F7] text-[#94A3B8]'
+                          : 'bg-[#E0EAFF] text-[#1D4ED8] hover:bg-[#BFDBFE]'
+                      }`}
                     >
                       {codeSent ? '已发送' : '获取'}
                     </button>
