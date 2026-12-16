@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Cpu, KeyRound, Loader2, Sparkles, Trash2, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getLlmConfig, LLM_PRESETS, resolveChatEndpoint, saveLlmConfig } from '../utils/llmScamEngine';
 
 interface LlmConfigModalProps {
@@ -19,6 +19,14 @@ export default function LlmConfigModal({ open, onClose }: LlmConfigModalProps) {
   const [model, setModel] = useState(LLM_PRESETS[0].model);
   const [testing, setTesting] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
+
+  const clearCloseTimer = () => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -27,6 +35,8 @@ export default function LlmConfigModal({ open, onClose }: LlmConfigModalProps) {
     setBaseUrl(cfg.baseUrl);
     setModel(cfg.model);
     setStatusMsg(null);
+    clearCloseTimer();
+    return clearCloseTimer;
   }, [open]);
 
   const testAndSave = async () => {
@@ -64,7 +74,11 @@ export default function LlmConfigModal({ open, onClose }: LlmConfigModalProps) {
       }
       saveLlmConfig({ apiKey: cleanKey, baseUrl: cleanBase, model: cleanModel });
       setStatusMsg({ ok: true, text: '连接成功！四大剧本已激活真·大模型多角色实时飙戏！' });
-      window.setTimeout(() => onClose(), 800);
+      clearCloseTimer();
+      closeTimerRef.current = window.setTimeout(() => {
+        closeTimerRef.current = null;
+        onClose();
+      }, 800);
     } catch {
       setStatusMsg({ ok: false, text: '网络或跨域请求失败，请确认接口地址正确（推荐使用智谱/DeepSeek/硅基流动）。' });
     } finally {
