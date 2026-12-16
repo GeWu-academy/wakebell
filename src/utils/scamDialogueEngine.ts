@@ -733,8 +733,8 @@ export function evaluateCase02Reply(input: string, session: DialogueSession): Sc
   }
 
   // 3. 点破破绽（没有安全账户 / 00852 / 骗子 / 来抓我啊）
-  // 「不是境外号 / 没有境外号码」是在否认破绽，不能被 '境外' 子串误判为点破通关。
-  const deniesOverseas = /(?:不是|非|没有|没|并非)[^。！？\n]{0,3}境外/.test(text);
+  // 「不是境外号 / 00852 是真的」是在否认破绽，不能被 '境外'/'00852' 子串误判为点破通关。
+  const deniesOverseas = /(?:不是|非|没有|没|并非)[^。！？\n]{0,3}(?:境外|00852)|00852[^。！？\n]{0,3}(?:是|为)真/.test(text);
   if (
     hasAny(text, [
       ...(deniesOverseas ? [] : ['境外']),
@@ -745,7 +745,7 @@ export function evaluateCase02Reply(input: string, session: DialogueSession): Sc
       '假警察',
       '没有安全账户',
       '不存在安全账户',
-      '00852',
+      ...(deniesOverseas ? [] : ['00852']),
       '改号',
       '不开屏幕共享',
       '来抓我',
