@@ -60,13 +60,16 @@ function readInitialQuizConfig(): CustomQuizConfig | null {
   const forWho = params.get('for')?.trim();
   const kidName = params.get('kid')?.trim();
   const secretAnswer = params.get('secret')?.trim();
-  if (!forWho && !kidName && !secretAnswer) return null;
+  const secretQuestion = params.get('q')?.trim();
+  const guardianPhone = params.get('phone')?.trim();
+  // 五个参数任意一个出现都算专属考卷：只定制问题(q)或电话(phone)时不应整段丢弃
+  if (!forWho && !kidName && !secretAnswer && !secretQuestion && !guardianPhone) return null;
   return {
     forWho: forWho || '最爱的妈妈',
     kidName: kidName || '豆豆',
     secretAnswer: secretAnswer || '旺财',
-    secretQuestion: params.get('q')?.trim() || '家里第一只小狗叫什么？',
-    guardianPhone: params.get('phone')?.trim() || '138-0013-8000',
+    secretQuestion: secretQuestion || '家里第一只小狗叫什么？',
+    guardianPhone: guardianPhone || '138-0013-8000',
   };
 }
 
