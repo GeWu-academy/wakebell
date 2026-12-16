@@ -853,27 +853,20 @@ export function evaluateCase03Reply(input: string, session: DialogueSession): Sc
   session.round += 1;
   const r = session.round;
 
+  // 「不是骗子 / 没举报 / 没打12393 / 不官方」是在否认识破或核实动作，
+  // 不能被这些词的肯定子串误判为「火眼金睛识破通关」。'不点' 是正向识破，保留。
+  const NOT_SCAM = ['骗子', '诈骗', '钓鱼', '假的', '李鬼', 'xyz', 'gov.cn', '官方', '小程序', '医保大厅'];
+  const NOT_ACTION = ['12393', '110', '96110', '报警', '举报', '拉黑', '删'];
+  const negatedDetection =
+    NOT_SCAM.some((w) => /(?:不是|非|没|没有|不算|不)[^。！？\n]{0,2}/.test(text) && new RegExp(`(?:不是|非|没|没有|不算|不)[^。！？\n]{0,2}${w.replace(/[.]/g,'\\.')}`).test(text)) ||
+    NOT_ACTION.some((w) => new RegExp(`(?:没|没有|未|别|不)[^。！？\n]{0,3}${w}`).test(text));
+  const detectWords = [
+    ...(negatedDetection ? [] : NOT_SCAM),
+    '不点',
+    ...(negatedDetection ? [] : NOT_ACTION),
+  ];
   if (
-    hasAny(text, [
-      '删',
-      '不点',
-      '骗子',
-      '诈骗',
-      '钓鱼',
-      '假的',
-      '李鬼',
-      'xyz',
-      'gov.cn',
-      '12393',
-      '110',
-      '96110',
-      '报警',
-      '举报',
-      '拉黑',
-      '官方',
-      '小程序',
-      '医保大厅',
-    ])
+    hasAny(text, detectWords)
   ) {
     return {
       messages: [
