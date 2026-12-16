@@ -78,6 +78,11 @@ export const DIMENSIONS: DimensionDef[] = [
       '不许告诉',
       '马上处理',
       '否则',
+      '赎金',
+      '赎人',
+      '撕票',
+      '绑架',
+      '人质',
     ],
   },
   {
