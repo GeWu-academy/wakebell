@@ -170,7 +170,10 @@ class SpeechHelper {
       if (finished) return;
       finished = true;
       if (this.currentAudio === audio) this.currentAudio = null;
-      onEnd?.();
+      // 浏览器自动播放策略（NotAllowedError）也会让 play() 返回的 Promise reject，
+      // 但此时不会触发 onerror。必须和 onerror 一样降级到 Web Speech，否则整句被静默跳过。
+      if (onFallback) onFallback();
+      else onEnd?.();
     });
   }
 
