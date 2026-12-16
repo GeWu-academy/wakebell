@@ -57,16 +57,20 @@ function readInitialCase(): ScenarioId {
 function readInitialQuizConfig(): CustomQuizConfig | null {
   if (typeof window === 'undefined') return null;
   const params = new URLSearchParams(window.location.search);
-  const forWho = params.get('for')?.trim();
-  const kidName = params.get('kid')?.trim();
-  const secretAnswer = params.get('secret')?.trim();
-  if (!forWho && !kidName && !secretAnswer) return null;
+  // 与表单 maxLength 保持一致：URL 参数绕过输入框，不截断会让超长文本撑破 360×640 海报
+  const forWho = params.get('for')?.trim().slice(0, 18);
+  const kidName = params.get('kid')?.trim().slice(0, 10);
+  const secretAnswer = params.get('secret')?.trim().slice(0, 14);
+  const secretQuestion = params.get('q')?.trim().slice(0, 30);
+  const guardianPhone = params.get('phone')?.trim().slice(0, 24);
+  // 五个参数任意一个出现都算专属考卷：只定制问题(q)或电话(phone)时不应整段丢弃
+  if (!forWho && !kidName && !secretAnswer && !secretQuestion && !guardianPhone) return null;
   return {
     forWho: forWho || '最爱的妈妈',
     kidName: kidName || '豆豆',
     secretAnswer: secretAnswer || '旺财',
-    secretQuestion: params.get('q')?.trim() || '家里第一只小狗叫什么？',
-    guardianPhone: params.get('phone')?.trim() || '138-0013-8000',
+    secretQuestion: secretQuestion || '家里第一只小狗叫什么？',
+    guardianPhone: guardianPhone || '138-0013-8000',
   };
 }
 
