@@ -80,6 +80,8 @@ export default function ScamMirror() {
     if (debounceRef.current) window.clearTimeout(debounceRef.current);
     debounceRef.current = window.setTimeout(() => {
       setAnalyzed({ text, result: analyzeText(text) });
+      // 文本已变，旧的选中 span 的位置/说明不再对应新结果，详情框会显示过期内容
+      setActiveSpan(null);
     }, 320);
     return () => {
       if (debounceRef.current) window.clearTimeout(debounceRef.current);
