@@ -134,6 +134,8 @@ export default function VoiceCloneRecorder({ open, onClose, onInjected }: VoiceC
       return;
     }
 
+    // 提到 try 外：getUserMedia 成功之后的任何一步抛错，catch 都需要用它做清理
+    let audioCtx: AudioContext | null = null;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
@@ -148,7 +150,7 @@ export default function VoiceCloneRecorder({ open, onClose, onInjected }: VoiceC
       // 实时声纹频谱可视化
       const Ctor =
         window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      const audioCtx = Ctor ? new Ctor() : null;
+      audioCtx = Ctor ? new Ctor() : null;
       const analyser = audioCtx ? audioCtx.createAnalyser() : null;
       if (audioCtx && analyser) {
         analyser.fftSize = 128;
@@ -225,6 +227,21 @@ export default function VoiceCloneRecorder({ open, onClose, onInjected }: VoiceC
         }
       }, 250);
     } catch {
+      // getUserMedia 可能已经成功：麦克风已开、频谱 RAF 已启动、AudioContext 已建。
+      // MediaRecorder 构造/start 抛错时这些资源不会走 onstop 的清理路径，必须在这里释放，
+      // 否则浏览器录音指示灯常亮、麦克风被独占、AudioContext 与 RAF 泄漏。
+      window.cancelAnimationFrame(rafRef.current);
+      if (secTimerRef.current) {
+        window.clearInterval(secTimerRef.current);
+        secTimerRef.current = null;
+      }
+      if (audioCtx) {
+        void audioCtx.close().catch(() => undefined);
+      }
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
       setRecording(false);
       setErrMsg('未能获取麦克风权限（请在浏览器地址栏允许麦克风），或者直接点击「导入音频文件」体验！');
     }
