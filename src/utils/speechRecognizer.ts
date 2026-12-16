@@ -77,17 +77,20 @@ export function startChineseVoiceListen(callbacks: ListenCallbacks): { stop: () 
     let hasError = false;
 
     rec.onresult = (event) => {
+      // 调用方是「覆盖式」使用 onTranscript 的文本（latestTranscript.current = text），
+      // 所以每次必须回传完整文本，而不是只回传从 resultIndex 起的新增片段。
+      // 用户说话中间停顿会产生多个 result segment，只取新增片段会丢掉前面已 final 的内容。
       let combined = '';
-      let isFinal = false;
-      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+      let allFinal = true;
+      for (let i = 0; i < event.results.length; i += 1) {
         const res = event.results[i];
         if (res && res[0]) {
           combined += res[0].transcript;
-          if (res.isFinal) isFinal = true;
+          if (!res.isFinal) allFinal = false;
         }
       }
       if (combined.trim()) {
-        callbacks.onTranscript(combined.trim(), isFinal);
+        callbacks.onTranscript(combined.trim(), allFinal);
       }
     };
 
