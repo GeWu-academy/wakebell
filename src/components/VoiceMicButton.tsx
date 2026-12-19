@@ -1,5 +1,5 @@
 import { Mic, Sparkles, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { soundEngine } from '../utils/soundEngine';
 import { startChineseVoiceListen } from '../utils/speechRecognizer';
 
@@ -32,39 +32,82 @@ export default function VoiceMicButton({
   const [fallbackHint, setFallbackHint] = useState(false);
   const sessionRef = useRef<{ stop: () => void } | null>(null);
   const latestTranscript = useRef('');
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const pickerId = useId();
 
   useEffect(
     () => () => {
       sessionRef.current?.stop();
+      sessionRef.current = null;
     },
     [],
   );
+
+  /** 关闭模拟语音浮层；键盘关闭时把焦点还给麦克风按钮，避免焦点掉到 body 上 */
+  const closePicker = useCallback((restoreFocus: boolean) => {
+    setShowPicker(false);
+    if (restoreFocus) triggerRef.current?.focus();
+  }, []);
+
+  /* 浮层打开后：支持 Esc 关闭、点击外部关闭，并把焦点移入浮层（读屏可播报分组名） */
+  useEffect(() => {
+    if (!showPicker) return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      closePicker(true);
+    };
+    const onPointerDown = (event: MouseEvent | TouchEvent) => {
+      const target = event.target as Node | null;
+      if (target && containerRef.current?.contains(target)) return;
+      closePicker(false);
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('touchstart', onPointerDown);
+    panelRef.current?.focus();
+
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('touchstart', onPointerDown);
+    };
+  }, [showPicker, closePicker]);
 
   const toggleListen = () => {
     if (disabled) return;
 
     if (listening) {
       sessionRef.current?.stop();
+      sessionRef.current = null;
       setListening(false);
       return;
     }
 
     if (showPicker) {
-      setShowPicker(false);
+      closePicker(true);
       return;
     }
 
     soundEngine.playSoftTap();
     latestTranscript.current = '';
+    // 每次重新开口都复位提示语，否则一次回落之后面板标题会永远停在「模拟长辈开口说一句」
+    setFallbackHint(false);
     const handle = startChineseVoiceListen({
       onTranscript: (text, isFinal) => {
         latestTranscript.current = text;
         onResult(text, isFinal);
         if (isFinal) {
           setListening(false);
+          sessionRef.current = null;
         }
       },
       onEnd: () => {
+        sessionRef.current = null;
         setListening(false);
         // 若用户点了麦克风但环境没有收到任何声音，贴心弹出模拟语音条方便评委一键体验
         if (!latestTranscript.current) {
@@ -72,6 +115,7 @@ export default function VoiceMicButton({
         }
       },
       onFallbackNeeded: () => {
+        sessionRef.current = null;
         setListening(false);
         setFallbackHint(true);
         setShowPicker(true);
@@ -85,11 +129,14 @@ export default function VoiceMicButton({
   };
 
   return (
-    <div className="relative flex-none">
+    <div className="relative flex-none" ref={containerRef}>
       <button
+        ref={triggerRef}
         type="button"
         disabled={disabled}
         onClick={toggleListen}
+        aria-expanded={showPicker}
+        aria-controls={showPicker ? pickerId : undefined}
         className={`flex items-center justify-center gap-1 whitespace-nowrap rounded-[5px] border font-bold transition-all disabled:opacity-40 ${
           label ? 't-xs px-2.5 py-1.5' : 'p-tiny h-[34px] px-2'
         } ${
@@ -108,7 +155,12 @@ export default function VoiceMicButton({
 
       {showPicker ? (
         <div
-          className={`fade-up absolute bottom-[calc(100%+6px)] left-0 z-50 w-[236px] rounded-[5px] border p-2 shadow-xl ${
+          id={pickerId}
+          ref={panelRef}
+          role="group"
+          aria-label="模拟长辈语音快捷输入"
+          tabIndex={-1}
+          className={`fade-up absolute bottom-[calc(100%+6px)] left-0 z-50 w-[236px] rounded-[5px] border p-2 shadow-xl outline-none ${
             dark
               ? 'border-white/20 bg-[#1B222C] text-white'
               : 'border-[#c9b99f] bg-[#FFFDF7] text-[#1c1917]'
@@ -121,7 +173,7 @@ export default function VoiceMicButton({
             </span>
             <button
               type="button"
-              onClick={() => setShowPicker(false)}
+              onClick={() => closePicker(true)}
               className="rounded p-0.5 opacity-60 hover:opacity-100"
               aria-label="关闭语音快捷面板"
             >
@@ -135,7 +187,7 @@ export default function VoiceMicButton({
                 type="button"
                 onClick={() => {
                   soundEngine.playSoftTap();
-                  setShowPicker(false);
+                  closePicker(true);
                   onResult(line, true);
                 }}
                 className={`p-tiny block w-full rounded-[3px] border px-2 py-1 text-left font-semibold leading-snug transition-colors ${
