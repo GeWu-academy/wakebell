@@ -1,5 +1,5 @@
 import type { CustomQuizConfig, ScenarioId } from '../types';
-import type { ScammerReply } from './scamDialogueEngine';
+import { normalizeCase01Address, type ScammerReply } from './scamDialogueEngine';
 
 /* ==========================================================================
    真·大模型多角色防诈博弈与裁判引擎（OpenAI 兼容接口直连 + 断网自动降级）
@@ -112,7 +112,7 @@ export function isLlmReady(): boolean {
 }
 
 function buildScenarioPrompt(scenarioId: ScenarioId, round: number, quiz?: CustomQuizConfig | null): string {
-  const call = quiz?.forWho ? quiz.forWho.replace(/^给(最爱|最亲爱)的/, '') : '奶奶';
+  const call = normalizeCase01Address(quiz?.forWho);
   const kid = quiz?.kidName || '大孙子';
   const secret = quiz?.secretAnswer || '旺财（或用户自定的家常私密暗号）';
 
