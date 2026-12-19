@@ -5,10 +5,10 @@ interface UrlDissectorProps {
   urls: UrlReport[];
 }
 
-const RISK_STYLE: Record<'safe' | 'warning' | 'critical', { box: string; text: string; dot: string }> = {
-  safe: { box: 'border-[#15803D]/[0.35] bg-[#F0FDF4]', text: 'text-[#116230]', dot: 'bg-[#15803D]' },
-  warning: { box: 'border-[#B45309]/40 bg-[#FFFBEB]', text: 'text-[#7C2D12]', dot: 'bg-[#B45309]' },
-  critical: { box: 'border-[#C81E1E]/40 bg-[#FEF2F2]', text: 'text-[#8B1A1A]', dot: 'bg-[#C81E1E]' },
+const RISK_STYLE: Record<'safe' | 'warning' | 'critical', { box: string; text: string; dot: string; ring: string }> = {
+  safe: { box: 'border-[#15803D]/[0.35] bg-[#F0FDF4]', text: 'text-[#116230]', dot: 'bg-[#15803D]', ring: 'border-[#15803D]/45 text-[#15803D]' },
+  warning: { box: 'border-[#B45309]/40 bg-[#FFFBEB]', text: 'text-[#7C2D12]', dot: 'bg-[#B45309]', ring: 'border-[#B45309]/50 text-[#B45309]' },
+  critical: { box: 'border-[#C81E1E]/40 bg-[#FEF2F2]', text: 'text-[#8B1A1A]', dot: 'bg-[#C81E1E]', ring: 'border-[#C81E1E]/[0.45] text-[#C81E1E]' },
 };
 
 /**
@@ -19,22 +19,20 @@ export default function UrlDissector({ urls }: UrlDissectorProps) {
 
   return (
     <div className="space-y-2.5">
-      {urls.map((url) => {
+      {urls.map((url, index) => {
         const danger = url.score >= 25;
         const safe = url.score === 0;
+        const warning = !danger && !safe;
+        const level: 'safe' | 'warning' | 'critical' = danger ? 'critical' : warning ? 'warning' : 'safe';
         return (
           <div
-            key={`${url.raw}-${url.host}`}
+            key={`${url.raw}-${url.host}-${index}`}
             className="relative overflow-hidden rounded-[3px] border border-[#c9b99f] bg-[#FFFDF7]"
           >
             {/* 卡头 */}
             <div className="flex items-center gap-2 border-b border-[#e2d7c2] bg-[#F6EFE0] px-2.5 py-1.5">
               <span
-                className={`flex h-5 w-5 items-center justify-center rounded-full border ${
-                  safe
-                    ? 'border-[#15803D]/40 bg-[#F0FDF4] text-[#15803D]'
-                    : 'border-[#C81E1E]/[0.45] bg-[#FEF2F2] text-[#C81E1E]'
-                }`}
+                className={`flex h-5 w-5 items-center justify-center rounded-full border ${RISK_STYLE[level].box} ${RISK_STYLE[level].text}`}
               >
                 <Search size={11} strokeWidth={3} />
               </span>
@@ -91,11 +89,7 @@ export default function UrlDissector({ urls }: UrlDissectorProps) {
                 ).map((issue, index) => (
                   <li key={issue} className="flex gap-1.5">
                     <span
-                      className={`font-song mt-[1px] flex h-[17px] w-[17px] flex-none items-center justify-center rounded-full border text-[10px] font-black ${
-                        safe
-                          ? 'border-[#15803D]/45 text-[#15803D]'
-                          : 'border-[#C81E1E]/[0.45] text-[#C81E1E]'
-                      }`}
+                      className={`font-song mt-[1px] flex h-[17px] w-[17px] flex-none items-center justify-center rounded-full border text-[10px] font-black ${RISK_STYLE[level].ring}`}
                     >
                       {index + 1}
                     </span>
