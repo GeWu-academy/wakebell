@@ -96,6 +96,7 @@ export default function ScamMirror() {
 
   const result = analyzed.result;
   const fresh = analyzed.text === text;
+  const actionResult = useMemo(() => (fresh ? result : analyzeText(text)), [fresh, result, text]);
   const empty = text.trim().length === 0;
   const matchedSample = useMemo(() => sampleCases.find((s) => s.text === text) ?? null, [text]);
   const sampleBadge = empty
@@ -130,7 +131,7 @@ export default function ScamMirror() {
       return;
     }
     setSpeaking(true);
-    const content = `${result.summary} ${result.dimensions.map((d) => `${d.name}，命中 ${d.hits.join('、')}`).join('。')}。建议：${result.advice.join(' ')}`;
+    const content = `${actionResult.summary} ${actionResult.dimensions.map((d) => `${d.name}，命中 ${d.hits.join('、')}`).join('。')}。建议：${actionResult.advice.join(' ')}`;
     speechHelper.speak(content, {
       force: true,
       rate: 0.86,
@@ -145,16 +146,16 @@ export default function ScamMirror() {
     if (empty) {
       return '【防骗小贴士】遇到催着点链接、要短信验证码、或者说“出事了别告诉家人”的消息，先停手发进咱们家庭群核实！';
     }
-    if (result.level === 'high') {
-      const dims = result.dimensions.map((d) => d.name).join('、');
-      return `【爸妈千万别信！】我刚用「醒钟」测了这条消息，风险高达 ${result.score} 分（高危骗局）！它踩中了「${dims}」套路。千万别点里面的链接、更别填银行卡号和验证码，直接删掉拉黑！`;
+    if (actionResult.level === 'high') {
+      const dims = actionResult.dimensions.map((d) => d.name).join('、');
+      return `【爸妈千万别信！】我刚用「醒钟」测了这条消息，风险高达 ${actionResult.score} 分（高危骗局）！它踩中了「${dims}」套路。千万别点里面的链接、更别填银行卡号和验证码，直接删掉拉黑！`;
     }
-    if (result.level === 'medium') {
-      const dims = result.dimensions.map((d) => d.name).join('、');
-      return `【先别急着操作！】刚测了这条消息，风险评分 ${result.score} 分（存在「${dims}」可疑特征）。先别点链接也别回拨里面的号码，咱们打官方电话核实一下！`;
+    if (actionResult.level === 'medium') {
+      const dims = actionResult.dimensions.map((d) => d.name).join('、');
+      return `【先别急着操作！】刚测了这条消息，风险评分 ${actionResult.score} 分（存在「${dims}」可疑特征）。先别点链接也别回拨里面的号码，咱们打官方电话核实一下！`;
     }
-    return `刚帮您查了这条消息，暂未发现明显诈骗红线（${result.score} 分）。不过凡是涉及转账或要验证码的事，还是先给家里打个电话确认最稳妥！`;
-  }, [empty, result]);
+    return `刚帮您查了这条消息，暂未发现明显诈骗红线（${actionResult.score} 分）。不过凡是涉及转账或要验证码的事，还是先给家里打个电话确认最稳妥！`;
+  }, [empty, actionResult]);
 
   const copyFamilyAlert = async () => {
     try {
