@@ -32,9 +32,31 @@ export function stickToBottom(node: HTMLElement): () => void {
   };
   node.addEventListener('scroll', onScroll, { passive: true });
 
+  const sizeObserver =
+    typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : null;
+  if (sizeObserver) {
+    sizeObserver.observe(node);
+    Array.from(node.children).forEach((child) => sizeObserver.observe(child));
+  }
+
   const contentObserver =
     typeof MutationObserver !== 'undefined'
-      ? new MutationObserver(schedule)
+      ? new MutationObserver((mutations) => {
+          // 新增的子节点（聊天消息、图片卡片等）也要交给 ResizeObserver 观察：
+          // 否则它们内部异步撑高（图片加载完成、字体回流）时不会触发重新贴底，
+          // 而 childList 的 MutationObserver 只在“插入那一刻”触发一次，之后就管不到了。
+          if (sizeObserver) {
+            mutations.forEach((m) => {
+              m.addedNodes.forEach((added) => {
+                if (added.nodeType !== Node.ELEMENT_NODE) return;
+                const el = added as HTMLElement;
+                sizeObserver.observe(el);
+                el.querySelectorAll('*').forEach((child) => sizeObserver.observe(child));
+              });
+            });
+          }
+          schedule();
+        })
       : null;
   contentObserver?.observe(node, { childList: true, subtree: true, characterData: true });
 
@@ -46,13 +68,6 @@ export function stickToBottom(node: HTMLElement): () => void {
     attributes: true,
     attributeFilter: ['data-elder-mode'],
   });
-
-  const sizeObserver =
-    typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : null;
-  if (sizeObserver) {
-    sizeObserver.observe(node);
-    Array.from(node.children).forEach((child) => sizeObserver.observe(child));
-  }
 
   // 首次挂载立即贴底，并在布局稳定后的几个时间点补一次
   pin();
