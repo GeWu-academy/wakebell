@@ -76,6 +76,9 @@ export default function CaseFilePanel({
   const readTimer = useRef<number | null>(null);
 
   useEffect(() => {
+    // 切换案件或刚出结局时，必须真正掐断正在朗读的旧语音，否则按钮已复位成
+    // 「朗读案情」而声音仍在播上一案的内容，且新案朗读会被旧语音抢占后静默失败。
+    speechHelper.stop();
     setReading(false);
     if (readTimer.current) window.clearTimeout(readTimer.current);
   }, [scenario.id, outcome?.key]);
