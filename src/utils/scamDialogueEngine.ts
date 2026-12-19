@@ -40,6 +40,7 @@ export interface ScammerReply {
   cue: LiveCue;
   triggerOutcome?: string;
   outcomeDelayMs?: number;
+  usedCustomSecret?: boolean;
 }
 
 function hasAny(text: string, patterns: (string | RegExp)[]): boolean {
@@ -83,6 +84,7 @@ export function evaluateCase01Reply(
       },
       triggerOutcome: 'C',
       outcomeDelayMs: 1100,
+      usedCustomSecret: true,
     };
   }
 

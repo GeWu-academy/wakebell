@@ -67,6 +67,7 @@ export default function DrillArena() {
   }, []);
   const [resetSeed, setResetSeed] = useState(0);
   const [liveCue, setLiveCue] = useState<LiveCue | null>(null);
+  const [usedCustomSecret, setUsedCustomSecret] = useState(false);
   const [stageProgress, setStageProgress] = useState(1);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const lastOutcome = useRef<string>('');
@@ -76,7 +77,11 @@ export default function DrillArena() {
   const outcomeKey = outcomeKeys[activeScenario];
   const baseOutcome = outcomeKey ? scenario.outcomes[outcomeKey] ?? null : null;
   const outcome =
-    baseOutcome && activeScenario === 'case01' && baseOutcome.key === 'C' && quizConfig?.secretAnswer
+    baseOutcome &&
+    activeScenario === 'case01' &&
+    baseOutcome.key === 'C' &&
+    quizConfig?.secretAnswer &&
+    usedCustomSecret
       ? {
           ...baseOutcome,
           headline: `一句专属暗号「${quizConfig.secretAnswer}」，让假冒的「${quizConfig.kidName}」当场露馅。`,
@@ -107,6 +112,7 @@ export default function DrillArena() {
     speechHelper.stop();
     setRinging(false);
     setLiveCue(null);
+    setUsedCustomSecret(false);
     setStageProgress(1);
   }, [activeScenario]);
 
@@ -139,10 +145,11 @@ export default function DrillArena() {
   }, [outcome]);
 
   const handleChoose = useCallback(
-    (key: string) => {
+    (key: string, meta?: { usedCustomSecret?: boolean }) => {
       const current = scenarioMap[activeScenario];
       const next = current.outcomes[key];
       if (!next) return;
+      setUsedCustomSecret(Boolean(meta?.usedCustomSecret));
       recordOutcome(current.id, next.kind, key);
     },
     [activeScenario, recordOutcome],
@@ -153,6 +160,7 @@ export default function DrillArena() {
     lastOutcome.current = '';
     setRinging(false);
     setLiveCue(null);
+    setUsedCustomSecret(false);
     setStageProgress(1);
     resetCase(activeScenario);
     setResetSeed((n) => n + 1);
