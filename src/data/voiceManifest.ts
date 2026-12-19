@@ -95,3 +95,17 @@ export const VOICE_BY_TEXT: Record<string, string> = {
 export function normalizeSpeechKey(text: string): string {
   return text.replace(/\s+/g, '');
 }
+
+/**
+ * 复盘长文对应的本地神经语音片段 ID。
+ *
+ * 语音包里的复盘音频统一按 `review_<案件id>_<结局key>` 命名（如 `review_case01_A`），
+ * 而界面上的「朗读复盘」是「一句话结论 + 详情 + 复盘要点」现场拼接出来的文本，
+ * 与语音原文永远不可能逐字相同，因此只能按命名约定取片段。
+ *
+ * 找不到对应片段时返回 undefined，调用方会自动回落到系统 TTS。
+ */
+export function reviewClipIdFor(scenarioId: string, outcomeKey: string): string | undefined {
+  const clipId = `review_${scenarioId}_${outcomeKey}`;
+  return Object.prototype.hasOwnProperty.call(VOICE_BY_ID, clipId) ? clipId : undefined;
+}
