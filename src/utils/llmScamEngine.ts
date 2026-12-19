@@ -236,9 +236,10 @@ export async function requestLlmScamReply(params: {
   history: ChatTurn[];
   round: number;
   quizConfig?: CustomQuizConfig | null;
+  signal?: AbortSignal;
 }): Promise<ScammerReply | null> {
   const cfg = getLlmConfig();
-  if (!cfg.apiKey) return null;
+  if (!cfg.apiKey || params.signal?.aborted) return null;
 
   const systemPrompt = buildScenarioPrompt(params.scenarioId, params.round, params.quizConfig);
   const historyLines = params.history
@@ -249,6 +250,12 @@ export async function requestLlmScamReply(params: {
   const userPrompt = `${historyLines ? `此前对话记录：\n${historyLines}\n\n` : ''}现在【长辈/用户】最新发来一句话：\n「${params.userInput}」\n\n请紧扣这句话给出在戏回应，严格输出 JSON：`;
 
   const controller = new AbortController();
+  const abortFromParent = () => controller.abort();
+  if (params.signal?.aborted) {
+    controller.abort();
+  } else {
+    params.signal?.addEventListener('abort', abortFromParent, { once: true });
+  }
   const timeout = window.setTimeout(() => controller.abort(), 22_000);
 
   try {
@@ -332,5 +339,6 @@ export async function requestLlmScamReply(params: {
     return null;
   } finally {
     window.clearTimeout(timeout);
+    params.signal?.removeEventListener('abort', abortFromParent);
   }
 }

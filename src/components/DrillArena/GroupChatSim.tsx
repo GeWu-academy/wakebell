@@ -7,6 +7,7 @@ import type { SimProps } from '../../types';
 import { requestLlmScamReply } from '../../utils/llmScamEngine';
 import type { ChatTurn } from '../../utils/llmScamEngine';
 import { createDialogueSession, evaluateCase04Reply } from '../../utils/scamDialogueEngine';
+import { RequestScope } from '../../utils/requestScope';
 import { soundEngine } from '../../utils/soundEngine';
 import { speechHelper } from '../../utils/speechHelper';
 import { stickToBottom } from '../../utils/stickToBottom';
@@ -42,6 +43,7 @@ export default function GroupChatSim({ xray, outcome, onChoose, onLiveCue, onSta
   const stampTimers = useRef<number[]>([]);
   const chatTimers = useRef<number[]>([]);
   const sessionRef = useRef(createDialogueSession());
+  const requestScopeRef = useRef(new RequestScope());
 
   /* 进入结局：自动揭开面具（0.6s 后） */
   useEffect(() => {
@@ -88,12 +90,14 @@ export default function GroupChatSim({ xray, outcome, onChoose, onLiveCue, onSta
     return stickToBottom(node);
   }, []);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const requestScope = new RequestScope();
+    requestScopeRef.current = requestScope;
+    return () => {
       chatTimers.current.forEach((t) => window.clearTimeout(t));
-    },
-    [],
-  );
+      requestScope.dispose();
+    };
+  }, []);
 
   const skip = () => {
     setSkipped(true);
@@ -129,12 +133,15 @@ export default function GroupChatSim({ xray, outcome, onChoose, onLiveCue, onSta
     soundEngine.playSoftTap();
 
     const nextRound = sessionRef.current.round + 1;
+    const request = requestScopeRef.current.start();
     const llmReply = await requestLlmScamReply({
       scenarioId: 'case04',
       userInput: content,
       history,
       round: nextRound,
+      signal: request.signal,
     });
+    if (!requestScopeRef.current.isCurrent(request)) return;
 
     const result =
       llmReply ??
@@ -142,6 +149,7 @@ export default function GroupChatSim({ xray, outcome, onChoose, onLiveCue, onSta
         const t = window.setTimeout(() => resolve(evaluateCase04Reply(content, sessionRef.current)), 620);
         chatTimers.current.push(t);
       }));
+    if (!requestScopeRef.current.isCurrent(request)) return;
 
     if (llmReply) {
       sessionRef.current.round = nextRound;
