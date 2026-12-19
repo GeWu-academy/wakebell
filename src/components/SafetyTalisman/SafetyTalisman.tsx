@@ -161,13 +161,25 @@ export default function SafetyTalisman() {
   };
 
   const launchCustomQuizNow = () => {
-    setQuizConfig({
+    const config = {
       forWho: form.to || '妈妈',
       kidName: kidName.trim() || '豆豆',
       secretAnswer: secretAnswer.trim() || '旺财',
       secretQuestion: form.question || '家里第一只小狗叫什么？',
       guardianPhone: form.phone || '138-0013-8000',
-    });
+    };
+    setQuizConfig(config);
+    // 同步写回 URL，与「复制专属链接」行为一致：刷新后 readInitialQuizConfig 能读回同一份定制，
+    // 否则只存在内存里，一刷新就退回默认考卷。使用与退出清除相同的 5 个参数 key。
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('for', config.forWho);
+      url.searchParams.set('kid', config.kidName);
+      url.searchParams.set('secret', config.secretAnswer);
+      url.searchParams.set('q', config.secretQuestion);
+      url.searchParams.set('phone', config.guardianPhone);
+      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    }
     resetCase('case01');
     jumpToScenario('case01');
   };
