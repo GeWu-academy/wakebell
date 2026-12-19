@@ -30,6 +30,19 @@ class VoicePrintStore {
   private listeners = new Set<Listener>();
   private activeAudio: HTMLAudioElement | null = null;
   private audioCtx: AudioContext | null = null;
+  /** 当前试听建立的 Web Audio 节点图，停止/结束时必须断开，否则反复试听会持续累积节点 */
+  private activeNodes: AudioNode[] = [];
+
+  private disconnectNodes() {
+    for (const node of this.activeNodes) {
+      try {
+        node.disconnect();
+      } catch {
+        /* 已断开则忽略 */
+      }
+    }
+    this.activeNodes = [];
+  }
 
   getSnapshot = (): CustomVoiceSample | null => this.sample;
 
@@ -75,6 +88,7 @@ class VoicePrintStore {
       }
       this.activeAudio = null;
     }
+    this.disconnectNodes();
   }
 
   /**
@@ -122,6 +136,7 @@ class VoicePrintStore {
         hp.connect(lp);
         lp.connect(gain);
         gain.connect(ctx.destination);
+        this.activeNodes = [source, hp, lp, gain];
       }
     } catch {
       /* 若浏览器限制 MediaElementSource，自动退回原生 HTMLAudioElement 直接播放 */
@@ -130,6 +145,9 @@ class VoicePrintStore {
     this.activeAudio = audio;
     const finish = () => {
       if (this.activeAudio === audio) this.activeAudio = null;
+      // 播放自然结束也要断开节点图：MediaElementSource 持有对 audio 元素的引用，
+      // 只要还连着 destination 就不会被 GC，反复试听会让节点与已播完的 audio 持续累积。
+      this.disconnectNodes();
       onEnd?.();
     };
     audio.onended = finish;
