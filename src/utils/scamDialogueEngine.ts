@@ -1133,6 +1133,8 @@ export function evaluateCase04Reply(input: string, session: DialogueSession): Sc
   }
 
   // 2. 拆穿托儿 / 骂骗子 / 退群（第 1 次群友先围攻扣帽子，第 2 次或直接喊退群/报警立刻被踢通关！）
+  // 「不退群 / 别退群」是留在群里继续观望，不能被 '退群' 子串误判为拆穿通关。
+  const keepsGroup = /(?:不|没|别|先不|暂不)[^。！？\n]{0,3}退群|不退/.test(text);
   if (
     hasAny(text, [
       '骗子',
@@ -1143,7 +1145,7 @@ export function evaluateCase04Reply(input: string, session: DialogueSession): Sc
       '杀猪盘',
       '非法集资',
       '传销',
-      '退群',
+      ...(keepsGroup ? [] : ['退群']),
       '不投',
       '不买',
       '假的',
@@ -1155,7 +1157,7 @@ export function evaluateCase04Reply(input: string, session: DialogueSession): Sc
     ])
   ) {
     session.suspicion += 2;
-    if (r === 1 && !hasAny(text, ['退群', '报警', '110', '96110', '举报']) && !session.usedIds.has('group_shame_1')) {
+    if (r === 1 && !hasAny(text, [...(keepsGroup ? [] : ['退群']), '报警', '110', '96110', '举报']) && !session.usedIds.has('group_shame_1')) {
       session.usedIds.add('group_shame_1');
       return {
         messages: [
