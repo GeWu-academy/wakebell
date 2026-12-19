@@ -199,8 +199,7 @@ export function evaluateCase01Reply(
   if (
     hasAny(text, [
       '原号',
-      '原来',
-      '打给你',
+      '打给你电话',
       '打电话给你',
       '问你爸',
       '问你妈',
@@ -437,7 +436,8 @@ export function evaluateCase01Reply(
       '拉黑',
       '举报',
       '滚',
-      'ai',
+      'ai换脸',
+      'ai合成',
       '合成',
       '克隆',
       '不信',
