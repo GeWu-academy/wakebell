@@ -77,6 +77,7 @@ export default function ScamMirror() {
 
   /* 输入即测：320ms 防抖，实时更新诊断书 */
   useEffect(() => {
+    setActiveSpan(null);
     if (debounceRef.current) window.clearTimeout(debounceRef.current);
     debounceRef.current = window.setTimeout(() => {
       setAnalyzed({ text, result: analyzeText(text) });
