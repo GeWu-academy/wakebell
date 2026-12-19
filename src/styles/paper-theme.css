@@ -96,7 +96,7 @@ body {
   outline-offset: 1px;
 }
 
-.phone-screen input:focus {
+.phone-screen input:focus:not(:focus-visible) {
   outline: none;
 }
 
