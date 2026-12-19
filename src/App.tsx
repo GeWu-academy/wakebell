@@ -53,6 +53,8 @@ function readInitialCase(): ScenarioId {
   return 'case01';
 }
 
+const QUIZ_QUERY_PARAMS = ['for', 'kid', 'secret', 'q', 'phone'] as const;
+
 /** 解析子女通过 URL 参数分享给长辈的专属防诈考卷（零后端） */
 function readInitialQuizConfig(): CustomQuizConfig | null {
   if (typeof window === 'undefined') return null;
@@ -141,6 +143,13 @@ export default function App() {
 
   const clearMirrorDraft = useCallback(() => {
     setMirrorDraft(null);
+  }, []);
+
+  const exitQuiz = useCallback(() => {
+    setQuizConfig(null);
+    const url = new URL(window.location.href);
+    QUIZ_QUERY_PARAMS.forEach((key) => url.searchParams.delete(key));
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
   }, []);
 
   const jumpToScenario = useCallback((id: ScenarioId) => {
@@ -236,7 +245,7 @@ export default function App() {
               </p>
               <button
                 type="button"
-                onClick={() => setQuizConfig(null)}
+                onClick={exitQuiz}
                 className="t-xs inline-flex items-center gap-0.5 rounded border border-[#c9b99f] bg-white/80 px-1.5 py-0.5 font-semibold text-[#6b5a44] hover:text-[#1c1917]"
               >
                 <X size={11} />
