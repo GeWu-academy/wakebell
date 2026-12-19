@@ -907,9 +907,11 @@ export function evaluateCase03Reply(input: string, session: DialogueSession): Sc
   session.round += 1;
   const r = session.round;
 
+  // 「别删 / 不删 / 我不删除」是保留短信继续观察，不能被单字 '删' 误判为删短信识破通关
+  const keepsSms = /(?:别|不|没|先不|暂不)[^。！？\n]{0,2}删/.test(text);
   if (
     hasAny(text, [
-      '删',
+      ...(keepsSms ? [] : ['删']),
       '不点',
       '骗子',
       '诈骗',
