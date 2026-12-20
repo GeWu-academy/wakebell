@@ -242,8 +242,13 @@ function normalizeUrl(raw: string): string {
 /* --------------------------------------------------------------------------
    URL 五段解剖
    -------------------------------------------------------------------------- */
-export function dissectUrl(raw: string): UrlReport {
-  const hasScheme = /^https?:\/\//i.test(raw.trim());
+export function dissectUrl(input: string): UrlReport {
+  // 粘贴链接时极易带上首尾空格（从聊天/短信复制常见）。
+  // 必须把所有解析判断统一基于去空格后的值：此前 hasScheme 用 raw.trim()
+  // 判断、normalizeUrl 却用未 trim 的 raw，导致「 https://gov.cn/x 」被
+  // 拼成 http:// https://gov.cn/x，协议与域名全错。
+  const raw = input.trim();
+  const hasScheme = /^https?:\/\//i.test(raw);
   const normalized = normalizeUrl(raw);
   let protocol = hasScheme ? 'http:' : '';
   let host = normalized.replace(/^https?:\/\//i, '').split('/')[0].split('?')[0];
