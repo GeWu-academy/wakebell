@@ -261,6 +261,11 @@ export function dissectUrl(raw: string): UrlReport {
     path = slashIndex >= 0 ? afterProtocol.slice(slashIndex) : '/';
   }
 
+  // 域名末尾的点表示 DNS 根（绝对域名），如 https://www.gov.cn./ 是合法写法。
+  // new URL() 会保留这个尾点，导致 isOfficialHost 匹配失败、splitHost 解析出空后缀，
+  // 把正规政府网站误判成「李鬼网址」。去掉尾点再参与后续所有判断。
+  host = host.replace(/\.$/, '');
+
   const lowerHost = host.toLowerCase();
   const { body, tld } = splitHost(host);
   const official = isOfficialHost(lowerHost);
