@@ -67,11 +67,19 @@ export default function ScamMirror() {
   const debounceRef = useRef<number | null>(null);
   const scanTimer = useRef<number | null>(null);
   const speakTimer = useRef<number | null>(null);
+  const copyWarnTimer = useRef<number | null>(null);
 
   const clearSpeakTimer = () => {
     if (speakTimer.current) {
       window.clearTimeout(speakTimer.current);
       speakTimer.current = null;
+    }
+  };
+
+  const clearCopyWarnTimer = () => {
+    if (copyWarnTimer.current) {
+      window.clearTimeout(copyWarnTimer.current);
+      copyWarnTimer.current = null;
     }
   };
 
@@ -102,6 +110,7 @@ export default function ScamMirror() {
     () => () => {
       if (scanTimer.current) window.clearTimeout(scanTimer.current);
       if (speakTimer.current) window.clearTimeout(speakTimer.current);
+      clearCopyWarnTimer();
       speechHelper.stop();
     },
     [],
@@ -179,6 +188,7 @@ export default function ScamMirror() {
   }, [empty, actionResult]);
 
   const copyFamilyAlert = async () => {
+    clearCopyWarnTimer();
     setCopyError(false);
     try {
       await navigator.clipboard.writeText(familyAlertCopy);
@@ -190,7 +200,10 @@ export default function ScamMirror() {
     }
     setCopiedWarn(true);
     soundEngine.playSuccessChime();
-    window.setTimeout(() => setCopiedWarn(false), 3800);
+    copyWarnTimer.current = window.setTimeout(() => {
+      copyWarnTimer.current = null;
+      setCopiedWarn(false);
+    }, 3800);
   };
 
   const highlightParts = useMemo(() => {
